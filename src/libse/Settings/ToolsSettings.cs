@@ -125,6 +125,12 @@ namespace Nikse.SubtitleEdit.Core.Settings
         public string TextToSpeechElevenLabsLanguage { get; set; }
         public double TextToSpeechElevenLabsStability { get; set; }
         public double TextToSpeechElevenLabsSimilarity { get; set; }
+        //add minimax
+        public string TextToSpeechMiniMaxApiKey { get; set; }
+        public string TextToSpeechMiniMaxModel { get; set; }
+        public string TextToSpeechMiniMaxVoice { get; set; }
+        public double TextToSpeechMiniMaxSpeed { get; set; } = 1.0;
+        public double TextToSpeechMiniMaxVolume { get; set; } = 1.0;
         public bool TextToSpeechPreview { get; set; }
         public bool TextToSpeechCustomAudio { get; set; }
         public bool TextToSpeechCustomAudioStereo { get; set; }

@@ -1,10 +1,4 @@
-﻿using Nikse.SubtitleEdit.Controls;
-using Nikse.SubtitleEdit.Core.Common;
-using Nikse.SubtitleEdit.Core.SubtitleFormats;
-using Nikse.SubtitleEdit.Core.TextToSpeech;
-using Nikse.SubtitleEdit.Core.Translate;
-using Nikse.SubtitleEdit.Logic;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -18,6 +12,14 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Nikse.SubtitleEdit.Controls;
+using Nikse.SubtitleEdit.Core.Common;
+using Nikse.SubtitleEdit.Core.SubtitleFormats;
+using Nikse.SubtitleEdit.Core.TextToSpeech;
+using Nikse.SubtitleEdit.Core.Translate;
+using Nikse.SubtitleEdit.Logic;
 using MessageBox = Nikse.SubtitleEdit.Forms.SeMsgBox.MessageBox;
 
 namespace Nikse.SubtitleEdit.Forms.Tts
@@ -40,8 +42,24 @@ namespace Nikse.SubtitleEdit.Forms.Tts
         private readonly List<AzureVoiceModel> _azureVoices;
         private readonly List<MurfVoice> _murfVoices;
         private readonly List<TtsLanguage> _murfLanguages;
+        private readonly List<MiniMaxVoice> _miniMaxVoices;
         private bool _actorsOn;
         private bool _converting;
+
+        private Button buttonMergeAudio;
+
+        private void InitializeMergeButton()
+        {
+            buttonMergeAudio = new Button();
+            buttonMergeAudio.Text = "Merge Audio";
+
+            // Đặt nút ở vị trí dễ thấy hơn - bên cạnh nút OK
+            buttonMergeAudio.Location = new Point(buttonCancel.Left - buttonCancel.Width - 200, buttonCancel.Top);
+            buttonMergeAudio.Size = buttonOK.Size;
+            buttonMergeAudio.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            buttonMergeAudio.Click += ButtonMergeAudio_Click;
+            this.Controls.Add(buttonMergeAudio);
+        }
 
         public class ActorAndVoice
         {
@@ -49,6 +67,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             public int UseCount { get; set; }
             public string Voice { get; set; }
             public int VoiceIndex { get; set; }
+
         }
 
         public class FileNameAndSpeedFactor
@@ -95,12 +114,14 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             Tortoise,
             Coqui,
             MsSpeechSynthesizer,
+            MiniMax,
         }
 
         public TextToSpeech(Subtitle subtitle, SubtitleFormat subtitleFormat, string videoFileName, VideoInfo videoInfo)
         {
             UiUtil.PreInitialize(this);
             InitializeComponent();
+            InitializeMergeButton();
             UiUtil.FixFonts(this);
 
             _subtitle = new Subtitle(subtitle, false);
@@ -111,6 +132,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             _elevenLabVoices = new List<ElevenLabModel>();
             _azureVoices = new List<AzureVoiceModel>();
             _murfVoices = new List<MurfVoice>();
+            _miniMaxVoices = new List<MiniMaxVoice>();
             _actors = _subtitle.Paragraphs
                 .Where(p => !string.IsNullOrEmpty(p.Actor))
                 .Select(p => p.Actor)
@@ -154,6 +176,8 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             nikseUpDownSimilarity.Left = labelSimilarity.Right + 3;
             buttonOK.Text = LanguageSettings.Current.General.Ok;
             buttonCancel.Text = LanguageSettings.Current.General.Cancel;
+           
+
             UiUtil.FixLargeFonts(this, buttonOK);
 
             progressBar1.Visible = false;
@@ -167,8 +191,8 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             _engines.Add(new TextToSpeechEngine(TextToSpeechEngineId.AzureTextToSpeech, "Microsoft Azure TTS (online/pay/good)", _engines.Count));
             _engines.Add(new TextToSpeechEngine(TextToSpeechEngineId.Murf, "Murf (online/pay/good)", _engines.Count));
             _engines.Add(new TextToSpeechEngine(TextToSpeechEngineId.Tortoise, "Tortoise TTS (slow/good)", _engines.Count));
-            _engines.Add(new TextToSpeechEngine(TextToSpeechEngineId.Tortoise, "Tortoise TTS (slow/good)", _engines.Count));
             _engines.Add(new TextToSpeechEngine(TextToSpeechEngineId.Coqui, "Coqui AI TTS (only one voice)", _engines.Count));
+            _engines.Add(new TextToSpeechEngine(TextToSpeechEngineId.MiniMax, "MiniMax TTS (online/pay/good)", _engines.Count));
             if (Configuration.IsRunningOnWindows)
             {
                 _engines.Add(new TextToSpeechEngine(TextToSpeechEngineId.MsSpeechSynthesizer, "Microsoft SpeechSynthesizer (very fast/robotic)", _engines.Count));
@@ -214,7 +238,136 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             checkBoxShowPreview.Checked = Configuration.Settings.Tools.TextToSpeechPreview;
             checkBoxAudioEncoding.Checked = Configuration.Settings.Tools.TextToSpeechCustomAudio;
             checkBoxAddToVideoFile.Enabled = _videoFileName != null;
+
+           
         }
+
+        private async void ButtonMergeAudio_Click(object sender, EventArgs e)
+        {
+            SaveConfiguration();
+
+            if (_converting)
+                return;
+
+            try
+            {
+                _converting = true;
+                _abort = false;
+                buttonOK.Enabled = false;
+
+                // 1️⃣ TẠO WAVE FOLDER – GIỐNG Y HỆT BUTTON GỐC
+                _waveFolder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+                Directory.CreateDirectory(_waveFolder);
+
+                // 2️⃣ CHỌN FOLDER AUDIO VÀ COPY VÀO _waveFolder
+                using (var folderDialog = new FolderBrowserDialog())
+                {
+                    if (folderDialog.ShowDialog(this) != DialogResult.OK)
+                    {
+                        HandleAbort();
+                        return;
+                    }
+
+                    foreach (var file in Directory.GetFiles(folderDialog.SelectedPath))
+                    {
+                        var ext = Path.GetExtension(file).ToLowerInvariant();
+                        if (ext == ".wav" || ext == ".mp3")
+                        {
+                            var dest = Path.Combine(_waveFolder, Path.GetFileName(file));
+                            File.Copy(file, dest, true);
+                        }
+                    }
+                }
+
+                CleanupExtraAudioFiles(_waveFolder);
+                // 3️⃣ ADJUST – Y NGUYÊN BUTTON GỐC
+                var fileNameAndSpeedFactors = FixParagraphAudioSpeed(_subtitle, null);
+                if (_abort)
+                {
+                    HandleAbort();
+                    return;
+                }
+
+                // 4️⃣ REVIEW (NẾU CÓ) – Y NGUYÊN BUTTON GỐC
+                if (checkBoxShowPreview.Checked)
+                {
+                    var engine = _engines.First(p => p.Index == nikseComboBoxEngine.SelectedIndex);
+                    using (var form = new ReviewAudioClips(this, _subtitle, fileNameAndSpeedFactors, engine))
+                    {
+                        var dr = form.ShowDialog(this);
+                        if (dr != DialogResult.OK)
+                        {
+                            _abort = true;
+                            HandleAbort();
+                            return;
+                        }
+
+                        foreach (var idx in form.SkipIndices)
+                            fileNameAndSpeedFactors[idx] = null;
+                    }
+                }
+
+                // 5️⃣ MERGE – Y NGUYÊN BUTTON GỐC
+                var tempAudioFile = MergeAudioParagraphs(fileNameAndSpeedFactors);
+                if (_abort)
+                {
+                    HandleAbort();
+                    return;
+                }
+
+                // 6️⃣ RENAME + CLEANUP – Y NGUYÊN BUTTON GỐC
+                var resultAudioFileName = Path.Combine(_waveFolder, "Merged.wav");
+
+                if (File.Exists(resultAudioFileName))
+                {
+                    resultAudioFileName = tempAudioFile;
+                }
+                else
+                {
+                    File.Move(tempAudioFile, resultAudioFileName);
+                }
+
+                CleanupCustom(_waveFolder, resultAudioFileName);
+
+                UiUtil.OpenFolder(_waveFolder);
+                HandleAbort();
+            }
+            catch (Exception exception)
+            {
+                MessageBox.Show("Oops: " + exception.Message);
+                SeLogger.Error(exception, $"{Text}: Merge audio from folder failed");
+                HandleAbort();
+            }
+        }
+
+
+        private void CleanupExtraAudioFiles(string folder)
+        {
+            //var validNames = new HashSet<string>(
+            //    _subtitle.Paragraphs.Select(p => p.Number.ToString()),
+            //    StringComparer.OrdinalIgnoreCase);
+
+            //foreach (var file in Directory.GetFiles(folder))
+            //{
+            //    var name = Path.GetFileNameWithoutExtension(file);
+
+            //    // chỉ giữ file đúng index subtitle
+            //    if (!validNames.Contains(name))
+            //    {
+            //        try
+            //        {
+            //            File.Delete(file);
+            //        }
+            //        catch
+            //        {
+            //            // ignore file đang bị lock
+            //        }
+            //    }
+            //}
+        }
+
+
+
 
         private void SetActor(ActorAndVoice actor)
         {
@@ -273,6 +426,8 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                     return;
                 }
 
+                await Task.Yield();
+
                 var fileNameAndSpeedFactors = FixParagraphAudioSpeed(_subtitle, null);
                 if (_abort)
                 {
@@ -328,7 +483,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                     File.Move(tempAudioFile, resultAudioFileName);
                 }
 
-                Cleanup(_waveFolder, resultAudioFileName);
+                CleanupCustom(_waveFolder, resultAudioFileName);
 
                 if (checkBoxAddToVideoFile.Checked)
                 {
@@ -355,6 +510,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             }
         }
 
+
         private void HandleAbort()
         {
             buttonGenerateTTS.Enabled = false;
@@ -362,7 +518,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             labelProgress.Text = string.Empty;
             if (_abort)
             {
-                Cleanup(_waveFolder, string.Empty);
+                CleanupCustom(_waveFolder, string.Empty);
             }
 
             buttonGenerateTTS.Text = "Generate text to speech";
@@ -418,6 +574,12 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             if (engine.Id == TextToSpeechEngineId.Murf)
             {
                 var result = await GenerateParagraphAudioMurfAsync(subtitle, showProgressBar, overrideFileName);
+                return result;
+            }
+
+            if (engine.Id == TextToSpeechEngineId.MiniMax)
+            {
+                var result = await GenerateParagraphAudioMiniMax(subtitle, showProgressBar, overrideFileName).ConfigureAwait(false);
                 return result;
             }
 
@@ -505,6 +667,27 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             }
         }
 
+        private static void CleanupCustom(string waveFolder, string resultAudioFile)
+        {
+            foreach (var filePath in Directory.GetFiles(waveFolder))
+            {
+                var fileName = Path.GetFileName(filePath);
+
+                // giữ file kết quả cuối
+                if (!string.IsNullOrEmpty(resultAudioFile) &&
+                    filePath.Equals(resultAudioFile, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                // chỉ xoá file có dấu "_"
+                if (fileName.Contains("_"))
+                {
+                    SafeFileDelete(filePath);
+                }
+            }
+        }
+
         private List<FileNameAndSpeedFactor> FixParagraphAudioSpeed(Subtitle subtitle, string overrideFileName)
         {
             var fileNames = new List<FileNameAndSpeedFactor>(subtitle.Paragraphs.Count);
@@ -525,7 +708,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 var p = subtitle.Paragraphs[index];
 
                 var next = subtitle.GetParagraphOrDefault(index + 1);
-                var pFileName = Path.Combine(_waveFolder, index + ".wav");
+                var pFileName = Path.Combine(_waveFolder, index + ".mp3");
                 if (!string.IsNullOrEmpty(overrideFileName) && File.Exists(Path.Combine(_waveFolder, overrideFileName)))
                 {
                     pFileName = Path.Combine(_waveFolder, overrideFileName);
@@ -1136,191 +1319,6 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             }
         }
 
-        //private bool GenerateParagraphAudioElevenLabs(Subtitle subtitle, bool showProgressBar, string overrideFileName)
-        //{
-        //    if (string.IsNullOrWhiteSpace(nikseTextBoxApiKey.Text))
-        //    {
-        //        MessageBox.Show("Please add API key");
-        //        nikseTextBoxApiKey.Focus();
-        //        return false;
-        //    }
-
-        //    using (var httpClient = new HttpClient())
-        //    {
-        //        httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Content-Type", "application/json");
-        //        httpClient.DefaultRequestHeaders.TryAddWithoutValidation("accept", "audio/mpeg");
-        //        httpClient.DefaultRequestHeaders.TryAddWithoutValidation("xi-api-key", nikseTextBoxApiKey.Text.Trim());
-
-        //        progressBar1.Value = 0;
-        //        progressBar1.Maximum = subtitle.Paragraphs.Count;
-        //        progressBar1.Visible = showProgressBar;
-
-        //        var voices = _elevenLabVoices;
-        //        var selectedVoice = nikseComboBoxVoice.SelectedItem as ElevenLabModel;
-
-        //        for (var index = 0; index < subtitle.Paragraphs.Count; index++)
-        //        {
-        //            if (showProgressBar)
-        //            {
-        //                progressBar1.Value = index + 1;
-        //                labelProgress.Text = string.Format(LanguageSettings.Current.TextToSpeech.GeneratingSpeechFromTextXOfY, index + 1, subtitle.Paragraphs.Count);
-        //            }
-
-        //            var p = subtitle.Paragraphs[index];
-        //            if (string.IsNullOrWhiteSpace(p.Text))
-        //            {
-        //                continue;
-        //            }
-
-        //            // =========================================================
-        //            // ⭐ KIỂM TRA TAG [n]
-        //            // =========================================================
-        //            var voiceNumber = 0;
-        //            var match = Regex.Match(p.Text, @"\[(\d+)\]");
-        //            if (match.Success)
-        //            {
-        //                voiceNumber = int.Parse(match.Groups[1].Value);
-        //            }
-
-        //            // ⭐ Ưu tiên giọng theo [n]
-        //            ElevenLabModel voice = null;
-        //            if (voiceNumber > 0 && voiceNumber <= voices.Count)
-        //            {
-        //                voice = voices[voiceNumber - 1];   // giọng thứ n
-        //            }
-        //            else
-        //            {
-        //                // ⭐ Không có [n] thì dùng giọng đang chọn trên UI
-        //                voice = selectedVoice;
-        //            }
-
-        //            // ⭐ Xóa tag [n] khỏi text
-        //            var cleanText = Regex.Replace(p.Text, @"\[\d+\]", "").Trim();
-
-
-        //            var outputFileName = Path.Combine(_waveFolder, string.IsNullOrEmpty(overrideFileName)
-        //                ? index + ".mp3"
-        //                : overrideFileName.Replace(".wav", ".mp3"));
-
-
-        //            if (_actorAndVoices.Count > 0 && !string.IsNullOrEmpty(p.Actor))
-        //            {
-        //                var f = _actorAndVoices.FirstOrDefault(x => x.Actor == p.Actor);
-        //                if (f != null)
-        //                {
-        //                    // CÁCH 1: Tìm bằng VoiceIndex đã lưu (nếu có)
-        //                    if (f.VoiceIndex >= 0 && f.VoiceIndex < voices.Count)
-        //                    {
-        //                        voice = voices[f.VoiceIndex];
-        //                    }
-        //                    else
-        //                    {
-        //                        // CÁCH 2: Tìm bằng tên giọng (fallback)
-        //                        voice = voices.FirstOrDefault(x => x.ToString() == f.Voice) ?? selectedVoice;
-        //                    }
-        //                }
-        //            }
-
-        //            if (voice == null)
-        //                voice = voices.First();
-
-        //            var url = $"https://api.elevenlabs.io/v1/text-to-speech/{voice.Model}/stream";
-        //            var text = Utilities.UnbreakLine(cleanText);
-        //            var model = nikseComboBoxRegion.Text;
-
-        //            var language = string.Empty;
-        //            //if (model == "eleven_v3")
-        //            //{
-        //            //    if (nikseComboBoxLanguage.SelectedItem is TranslationPair tp)
-        //            //    {
-        //            //        var languageCode = tp.Code;
-        //            //        if (languageCode == "cz")
-        //            //        {
-        //            //            languageCode = "cs";
-        //            //        }
-        //            //        else if (languageCode == "ph")
-        //            //        {
-        //            //            languageCode = "fil";
-        //            //        }
-
-        //            //        language = $", \"language_code\": \"{languageCode}\"";
-        //            //    }
-        //            //}
-
-        //            var stability = Math.Round(Configuration.Settings.Tools.TextToSpeechElevenLabsStability, 1).ToString(CultureInfo.InvariantCulture);
-        //            var similarity = Math.Round(Configuration.Settings.Tools.TextToSpeechElevenLabsSimilarity, 1).ToString(CultureInfo.InvariantCulture);
-        //            var data = "{ \"text\": \"" + Json.EncodeJsonText(text) + $"\", \"model_id\": \"{model}\"{language}, \"voice_settings\": {{ \"stability\": {stability}, \"similarity_boost\": {similarity} }} }}";
-        //            var content = new StringContent(data, Encoding.UTF8);
-        //            content.Headers.ContentType = MediaTypeHeaderValue.Parse("application/json");
-        //            //var result = httpClient.PostAsync(url, content, CancellationToken.None).Result;
-
-
-
-        //            //if ((int)result.StatusCode == 429)
-        //            //{
-        //            //    Task.Delay(2753).Wait();
-        //            //    content = new StringContent(data, Encoding.UTF8);
-        //            //    result = httpClient.PostAsync(url, content, CancellationToken.None).Result;
-        //            //}
-
-        //            //if ((int)result.StatusCode == 429)
-        //            //{
-        //            //    Task.Delay(5707).Wait();
-        //            //    content = new StringContent(data, Encoding.UTF8);
-        //            //    result = httpClient.PostAsync(url, content, CancellationToken.None).Result;
-        //            //}
-
-        //            //var bytes = result.Content.ReadAsByteArrayAsync().Result;
-
-        //            //if (!result.IsSuccessStatusCode)
-        //            //{
-        //            //    var error = Encoding.UTF8.GetString(bytes).Trim();
-        //            //    SeLogger.Error($"ElevenLabs TTS failed calling API as base address {httpClient.BaseAddress} : Status code={result.StatusCode} {error}" + Environment.NewLine + "Data=" + data);
-        //            //    MessageBox.Show(this, "Calling url: " + url + Environment.NewLine + "With: " + data + Environment.NewLine + Environment.NewLine + "Error: " + error);
-        //            //    return false;
-        //            //}
-
-        //            //File.WriteAllBytes(outputFileName, bytes);
-
-        //            var apiKeys = nikseTextBoxApiKey.Text.Split('|');
-        //            var result = TrySendWithMultipleKeys(httpClient, apiKeys, url, data);
-
-        //            if (result == null)
-        //            {
-        //                MessageBox.Show("All API keys failed.");
-        //                return false;
-        //            }
-
-        //            var bytes = result.Content.ReadAsByteArrayAsync().Result;
-
-        //            if (!result.IsSuccessStatusCode)
-        //            {
-        //                var error = Encoding.UTF8.GetString(bytes).Trim();
-        //                MessageBox.Show("Error: " + error);
-        //                return false;
-        //            }
-
-        //            File.WriteAllBytes(outputFileName, bytes);
-
-
-
-        //            progressBar1.Refresh();
-        //            labelProgress.Refresh();
-        //            Application.DoEvents();
-
-        //            if (_abort)
-        //            {
-        //                return false;
-        //            }
-        //        }
-
-        //        progressBar1.Visible = false;
-        //        labelProgress.Text = string.Empty;
-
-        //        return true;
-        //    }
-        //}
-
         private bool GenerateParagraphAudioElevenLabs(Subtitle subtitle, bool showProgressBar, string overrideFileName)
         {
             if (string.IsNullOrWhiteSpace(nikseTextBoxApiKey.Text))
@@ -1426,7 +1424,12 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                         $"\", \"model_id\": \"{model}\", \"voice_settings\": {{ \"stability\": {stability}, \"similarity_boost\": {similarity} }} }}";
 
                     // Fallback key
-                    var response = TrySendWithMultipleKeys(httpClient, url, jsonBody, apiKeys);
+                    var response = TrySendWithMultipleKeys(
+                            httpClient,
+                            url,
+                            jsonBody,
+                            apiKeys,
+                            cleanText.Length);
 
                     if (response == null)
                     {
@@ -1467,14 +1470,23 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             HttpClient client,
             string url,
             string jsonBody,
-            string[] keys)
+            string[] keys,
+            int textLength)
                 {
                     foreach (var key in keys)
                     {
                         if (string.IsNullOrWhiteSpace(key))
                             continue;
 
-                        try
+                        // ⭐ NEW: check quota trước
+                        var remaining = GetElevenLabsRemainingCharacters(client, key.Trim());
+                        if (remaining >= 0 && remaining < textLength)
+                        {
+                            // key không đủ ký tự → bỏ
+                            continue;
+                        }
+
+                try
                         {
                             using (var req = new HttpRequestMessage(HttpMethod.Post, url))
                             {
@@ -1521,8 +1533,42 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 }
 
 
+        private readonly Dictionary<string, int> _elevenRemainingChars
+             = new Dictionary<string, int>();
 
+        private int GetElevenLabsRemainingCharacters(HttpClient client, string apiKey)
+        {
+            if (_elevenRemainingChars.TryGetValue(apiKey, out var cached))
+                return cached;
 
+            try
+            {
+                using (var req = new HttpRequestMessage(
+                    HttpMethod.Get,
+                    "https://api.elevenlabs.io/v1/user/subscription"))
+                {
+                    req.Headers.Add("xi-api-key", apiKey);
+
+                    var res = client.SendAsync(req).Result;
+                    if (!res.IsSuccessStatusCode)
+                        return -1;
+
+                    var json = res.Content.ReadAsStringAsync().Result;
+                    var obj = JObject.Parse(json);
+
+                    var used = obj["character_count"]?.Value<int>() ?? 0;
+                    var limit = obj["character_limit"]?.Value<int>() ?? 0;
+
+                    var remaining = Math.Max(0, limit - used);
+                    _elevenRemainingChars[apiKey] = remaining;
+                    return remaining;
+                }
+            }
+            catch
+            {
+                return -1;
+            }
+        }
 
 
         private List<AzureVoiceModel> GetAzureVoices(bool useCache)
@@ -1844,6 +1890,546 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             }
         }
 
+        //minimax voice
+
+        private async Task<bool> GenerateParagraphAudioMiniMax(Subtitle subtitle, bool showProgressBar, string overrideFileName)
+        {
+            if (string.IsNullOrWhiteSpace(nikseTextBoxApiKey.Text))
+            {
+                MessageBox.Show("Please add API key");
+                nikseTextBoxApiKey.Focus();
+                return false;
+            }
+
+            // ===============================
+            // ⭐ LẤY DANH SÁCH API KEYS (giống ElevenLabs)
+            // ===============================
+            var apiKeys = nikseTextBoxApiKey.Text.Split('|')
+                .Select(k => k.Trim())
+                .Where(k => !string.IsNullOrEmpty(k))
+                .ToArray();
+
+            if (apiKeys.Length == 0)
+            {
+                MessageBox.Show("Please add at least one API key");
+                nikseTextBoxApiKey.Focus();
+                return false;
+            }
+
+            // Validate model
+            var model = nikseComboBoxRegion.Text;
+            var validModels = new[] { "speech-2.6-hd", "speech-2.6-turbo", "speech-02-hd" };
+            if (!validModels.Contains(model))
+            {
+                model = "speech-2.6-hd"; // default fallback
+            }
+
+            using (var httpClient = new HttpClient())
+            {
+                httpClient.Timeout = TimeSpan.FromSeconds(30);
+                httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Content-Type", "application/json");
+
+                progressBar1.Value = 0;
+                progressBar1.Maximum = subtitle.Paragraphs.Count;
+                progressBar1.Visible = showProgressBar;
+
+                var voices = _miniMaxVoices;
+                var uiSelectedVoiceName = nikseComboBoxVoice.Text;
+
+                // ===============================
+                // ⭐ GÁN SORTINDEX CHUẨN 1–BASED (giống ElevenLabs)
+                // ===============================
+                for (int i = 0; i < voices.Count; i++)
+                {
+                    voices[i].SortIndex = i + 1;
+                }
+
+                for (int index = 0; index < subtitle.Paragraphs.Count; index++)
+                {
+                    if (_abort) return false;
+
+                    if (showProgressBar)
+                    {
+                        progressBar1.Value = index + 1;
+                        labelProgress.Text = string.Format(
+                            LanguageSettings.Current.TextToSpeech.GeneratingSpeechFromTextXOfY,
+                            index + 1,
+                            subtitle.Paragraphs.Count);
+                    }
+
+                    var p = subtitle.Paragraphs[index];
+                    if (string.IsNullOrWhiteSpace(p.Text))
+                        continue;
+
+                    // ===============================
+                    // ⭐ LẤY TAG [n] TRONG TEXT (giống ElevenLabs)
+                    // ===============================
+                    int voiceNumber = 0;
+                    var match = Regex.Match(p.Text, @"\[(\d+)\]");
+                    if (match.Success)
+                        voiceNumber = int.Parse(match.Groups[1].Value);
+
+                    // Xóa tag [n] khỏi text
+                    var cleanText = Regex.Replace(p.Text, @"\[\d+\]", "").Trim();
+
+                    // ===============================
+                    // ⭐ CHỌN GIỌNG THEO THỨ TỰ (giống ElevenLabs)
+                    // ===============================
+                    MiniMaxVoice selectedVoice = null;
+
+                    // CASE 1: Có tag [n]
+                    if (voiceNumber > 0 && voiceNumber <= voices.Count)
+                    {
+                        selectedVoice = voices[voiceNumber - 1]; // CHÍNH XÁC: Index list = n - 1
+                    }
+
+                    // CASE 2: Actor override
+                    if (selectedVoice == null &&
+                        _actorAndVoices.Count > 0 &&
+                        !string.IsNullOrEmpty(p.Actor))
+                    {
+                        var f = _actorAndVoices.FirstOrDefault(x => x.Actor == p.Actor);
+                        if (f != null)
+                        {
+                            // Tìm bằng VoiceIndex đã lưu (nếu có)
+                            if (f.VoiceIndex >= 0 && f.VoiceIndex < voices.Count)
+                            {
+                                selectedVoice = voices[f.VoiceIndex];
+                            }
+                            else
+                            {
+                                // Tìm bằng tên giọng (fallback)
+                                selectedVoice = voices.FirstOrDefault(x => x.ToString() == f.Voice);
+                            }
+                        }
+                    }
+
+                    // CASE 3: UI chọn giọng
+                    if (selectedVoice == null)
+                        selectedVoice = voices.FirstOrDefault(x => x.ToString() == uiSelectedVoiceName);
+
+                    // CASE 4: fallback cuối
+                    if (selectedVoice == null)
+                        selectedVoice = voices.First();
+
+                    // ===============================
+                    // ⭐ TẠO REQUEST BODY
+                    // ===============================
+                    var speed = (double)nikseUpDownStability.Value / 100.0;
+                    var volume = (double)nikseUpDownSimilarity.Value / 100.0;
+
+                    var requestBody = new
+                    {
+                        model = model,
+                        text = cleanText,
+                        stream = false,
+                        language_boost = "auto",
+                        output_format = "hex",
+                        voice_setting = new
+                        {
+                            voice_id = selectedVoice.Voice,
+                            speed = speed,
+                            vol = volume,
+                            pitch = 0
+                        },
+                        audio_setting = new
+                        {
+                            sample_rate = 32000,
+                            bitrate = 128000,
+                            format = "mp3",
+                            channel = 1
+                        }
+                    };
+
+                    var jsonBody = JsonConvert.SerializeObject(requestBody);
+                    var url = "https://api.minimax.io/v1/t2a_v2";
+
+                    // ===============================
+                    // ⭐ GỌI API VỚI FALLBACK KEYS (giống ElevenLabs)
+                    // ===============================
+                    HttpResponseMessage response = null;
+                    string errorMessage = string.Empty;
+
+                    foreach (var key in apiKeys)
+                    {
+                        if (string.IsNullOrWhiteSpace(key))
+                            continue;
+
+                        try
+                        {
+                            using (var req = new HttpRequestMessage(HttpMethod.Post, url))
+                            {
+                                req.Headers.Remove("Authorization");
+                                req.Headers.TryAddWithoutValidation("Authorization", $"Bearer {key}");
+                                req.Headers.TryAddWithoutValidation("Content-Type", "application/json");
+
+                                req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+
+                                response = await httpClient.SendAsync(req);
+
+                                if (response.IsSuccessStatusCode)
+                                {
+                                    errorMessage = string.Empty;
+                                    break; // Thành công, thoát vòng lặp
+                                }
+
+                                var errorText = await response.Content.ReadAsStringAsync();
+                                errorMessage = $"Key failed: {response.StatusCode} - {errorText}";
+
+                                // KEY SAI → bỏ key
+                                if (errorText.Contains("invalid_api_key") ||
+                                    errorText.Contains("unauthorized") ||
+                                    errorText.Contains("forbidden"))
+                                {
+                                    continue; // thử key tiếp theo
+                                }
+
+                                // Bị chặn tạm thời → chuyển key tiếp
+                                if ((int)response.StatusCode == 429 ||
+                                    errorText.Contains("rate_limit") ||
+                                    errorText.Contains("quota_exceeded"))
+                                {
+                                    continue; // thử key tiếp theo
+                                }
+
+                                // lỗi khác → thử key tiếp theo
+                                continue;
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            errorMessage = $"Key error: {ex.Message}";
+                            continue; // thử key tiếp theo
+                        }
+                    }
+
+                    if (response == null || !response.IsSuccessStatusCode)
+                    {
+                        MessageBox.Show($"All API keys failed.\nLast error: {errorMessage}");
+                        return false;
+                    }
+
+                    // ===============================
+                    // ⭐ XỬ LÝ RESPONSE
+                    // ===============================
+                    var responseJson = await response.Content.ReadAsStringAsync();
+                    var parser = new SeJsonParser();
+
+                    // Kiểm tra lỗi trong response (MiniMax format)
+                    if (responseJson.Contains("\"base_resp\""))
+                    {
+                        var baseResp = parser.GetFirstObject(responseJson, "base_resp");
+                        if (!string.IsNullOrEmpty(baseResp))
+                        {
+                            var statusCode = parser.GetFirstObject(baseResp, "status_code");
+                            var statusMsg = parser.GetFirstObject(baseResp, "status_msg");
+
+                            if (statusCode != "0") // 0 là thành công trong MiniMax
+                            {
+                                SeLogger.Error($"MiniMax API error: {statusCode} - {statusMsg}");
+                                MessageBox.Show($"MiniMax API error: {statusMsg}");
+                                return false;
+                            }
+                        }
+                    }
+
+                    var dataNode = parser.GetFirstObject(responseJson, "data");
+                    if (string.IsNullOrEmpty(dataNode))
+                    {
+                        SeLogger.Error($"MiniMax TTS: No data node in response");
+                        MessageBox.Show("MiniMax TTS: Invalid response format");
+                        return false;
+                    }
+
+                    var audioHex = parser.GetFirstObject(dataNode, "audio");
+                    if (string.IsNullOrEmpty(audioHex))
+                    {
+                        SeLogger.Error($"MiniMax TTS: No audio hex in response");
+                        MessageBox.Show("MiniMax TTS: No audio data in response");
+                        return false;
+                    }
+
+                    var audioBytes = HexToBytes(audioHex);
+                    if (audioBytes == null || audioBytes.Length == 0)
+                    {
+                        SeLogger.Error($"MiniMax TTS: Empty audio bytes");
+                        MessageBox.Show("MiniMax TTS: Empty audio data");
+                        return false;
+                    }
+
+                    // ===============================
+                    // ⭐ LƯU FILE AUDIO (SYNCHRONOUS cho .NET Framework)
+                    // ===============================
+                    var outputFileName = Path.Combine(
+                        _waveFolder,
+                        string.IsNullOrEmpty(overrideFileName)
+                            ? index + ".mp3"
+                            : overrideFileName.Replace(".wav", ".mp3"));
+
+                    try
+                    {
+                        File.WriteAllBytes(outputFileName, audioBytes);
+                    }
+                    catch (Exception ex)
+                    {
+                        SeLogger.Error($"Failed to save audio file: {ex.Message}");
+                        MessageBox.Show($"Failed to save audio file: {ex.Message}");
+                        return false;
+                    }
+
+                    progressBar1.Refresh();
+                    labelProgress.Refresh();
+                    Application.DoEvents();
+                }
+
+                progressBar1.Visible = false;
+                labelProgress.Text = string.Empty;
+                return true;
+            }
+        }
+
+        private static byte[] HexToBytes(string hex)
+        {
+            if (string.IsNullOrEmpty(hex))
+                return Array.Empty<byte>();
+
+            // Loại bỏ khoảng trắng và ký tự đặc biệt
+            hex = hex.Trim()
+                     .Replace(" ", "")
+                     .Replace("\n", "")
+                     .Replace("\r", "")
+                     .Replace("\t", "");
+
+            // Kiểm tra độ dài chẵn
+            if (hex.Length % 2 != 0)
+            {
+                SeLogger.Error($"MiniMax: Invalid hex string length - {hex.Length}");
+                return Array.Empty<byte>();
+            }
+
+            try
+            {
+                var bytes = new byte[hex.Length / 2];
+                for (var i = 0; i < bytes.Length; i++)
+                {
+                    bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
+                }
+                return bytes;
+            }
+            catch (FormatException ex)
+            {
+                SeLogger.Error($"MiniMax: Invalid hex format - {ex.Message}");
+                return Array.Empty<byte>();
+            }
+        }
+
+        private List<MiniMaxVoice> GetMiniMaxVoices(bool useCache)
+        {
+            var ttsPath = Path.Combine(Configuration.DataDirectory, "TextToSpeech");
+            if (!Directory.Exists(ttsPath))
+            {
+                Directory.CreateDirectory(ttsPath);
+            }
+
+            var miniMaxPath = Path.Combine(ttsPath, "MiniMax");
+            if (!Directory.Exists(miniMaxPath))
+            {
+                Directory.CreateDirectory(miniMaxPath);
+            }
+
+            var result = new List<MiniMaxVoice>();
+            var jsonFileName = Path.Combine(miniMaxPath, "MiniMaxVoices.json");
+
+            // File cache không tồn tại → tạo mẫu
+            if (!File.Exists(jsonFileName))
+            {
+                var defaultVoices = new List<MiniMaxVoice>
+            {
+                new MiniMaxVoice {
+                    Voice = "male-shaonv",
+                    DisplayName = "Male - Shao Nv",
+                    Language = "zh",
+                    Gender = "Male",
+                    SortIndex = 1
+                },
+                new MiniMaxVoice {
+                    Voice = "female-qianqian",
+                    DisplayName = "Female - Qian Qian",
+                    Language = "zh",
+                    Gender = "Female",
+                    SortIndex = 2
+                },
+                new MiniMaxVoice {
+                    Voice = "male-en",
+                    DisplayName = "Male - English",
+                    Language = "en",
+                    Gender = "Male",
+                    SortIndex = 3
+                },
+                new MiniMaxVoice {
+                    Voice = "female-en",
+                    DisplayName = "Female - English",
+                    Language = "en",
+                    Gender = "Female",
+                    SortIndex = 4
+                }
+              };
+
+                // SỬA: Sử dụng Newtonsoft.Json.Formatting.Indented
+                var json = JsonConvert.SerializeObject(defaultVoices, Newtonsoft.Json.Formatting.Indented);
+                File.WriteAllText(jsonFileName, json);
+                return defaultVoices;
+            }
+
+            // Không dùng cache → download mới
+            if (!useCache && !string.IsNullOrWhiteSpace(nikseTextBoxApiKey.Text))
+            {
+                try
+                {
+                    var apiKeys = nikseTextBoxApiKey.Text.Split('|')
+                        .Select(k => k.Trim())
+                        .Where(k => !string.IsNullOrEmpty(k))
+                        .ToArray();
+
+                    if (apiKeys.Length > 0)
+                    {
+                        using (var httpClient = new HttpClient())
+                        {
+                            httpClient.Timeout = TimeSpan.FromSeconds(15);
+
+                            // Thử từng key
+                            foreach (var key in apiKeys)
+                            {
+                                try
+                                {
+                                    httpClient.DefaultRequestHeaders.Remove("Authorization");
+                                    httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", $"Bearer {key}");
+                                    httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Content-Type", "application/json");
+
+                                    var url = "https://api.minimax.io/v1/t2a_voices";
+                                    var response = httpClient.GetAsync(url).Result;
+
+                                    if (response.IsSuccessStatusCode)
+                                    {
+                                        var json = response.Content.ReadAsStringAsync().Result;
+                                        File.WriteAllText(jsonFileName, json);
+                                        break; // Thành công
+                                    }
+                                }
+                                catch
+                                {
+                                    // Thử key tiếp theo
+                                    continue;
+                                }
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    SeLogger.Error($"Failed getting voices from MiniMax: {ex.Message}");
+                }
+            }
+
+            // Đọc từ file cache
+            try
+            {
+                var json = File.ReadAllText(jsonFileName);
+
+                // Thử parse như JSON array trực tiếp
+                try
+                {
+                    var voiceList = JsonConvert.DeserializeObject<List<MiniMaxVoice>>(json);
+                    if (voiceList != null && voiceList.Count > 0)
+                    {
+                        // Gán SortIndex nếu chưa có
+                        for (int i = 0; i < voiceList.Count; i++)
+                        {
+                            if (voiceList[i].SortIndex == 0)
+                                voiceList[i].SortIndex = i + 1;
+                        }
+                        return voiceList;
+                    }
+                }
+                catch
+                {
+                    // Nếu không parse được, tiếp tục parse dynamic
+                }
+
+                // Parse dynamic JSON (MiniMax API format)
+                var data = JObject.Parse(json);
+
+                var voices = data["voices"] ?? data["data"]?["voices"];
+                if (voices != null)
+                {
+                    int index = 1;
+                    foreach (var voice in voices)
+                    {
+                        result.Add(new MiniMaxVoice
+                        {
+                            Voice = voice["voice_id"]?.ToString() ?? voice["id"]?.ToString(),
+                            DisplayName = voice["display_name"]?.ToString()
+                                          ?? voice["name"]?.ToString()
+                                          ?? $"Voice {index}",
+                            Language = voice["language"]?.ToString() ?? "en",
+                            Gender = voice["gender"]?.ToString() ?? "Unknown",
+                            Description = voice["description"]?.ToString() ?? string.Empty,
+                            SortIndex = index++
+                        });
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                SeLogger.Error($"Error parsing MiniMax voices: {ex.Message}");
+                // Fallback đến default
+                return GetDefaultMiniMaxVoices();
+            }
+
+            // Nếu không có voice nào
+            if (result.Count == 0)
+            {
+                return GetDefaultMiniMaxVoices();
+            }
+
+            return result.OrderBy(v => v.SortIndex).ToList();
+        }
+
+        private List<MiniMaxVoice> GetDefaultMiniMaxVoices()
+        {
+            return new List<MiniMaxVoice>
+            {
+                new MiniMaxVoice {
+                    Voice = "male-shaonv",
+                    DisplayName = "Male - Shao Nv",
+                    Language = "zh",
+                    Gender = "Male",
+                    SortIndex = 1
+                },
+                new MiniMaxVoice {
+                    Voice = "female-qianqian",
+                    DisplayName = "Female - Qian Qian",
+                    Language = "zh",
+                    Gender = "Female",
+                    SortIndex = 2
+                },
+                new MiniMaxVoice {
+                    Voice = "male-en",
+                    DisplayName = "Male - English",
+                    Language = "en",
+                    Gender = "Male",
+                    SortIndex = 3
+                },
+                new MiniMaxVoice {
+                    Voice = "female-en",
+                    DisplayName = "Female - English",
+                    Language = "en",
+                    Gender = "Female",
+                    SortIndex = 4
+                }
+    };
+        }
+
         private void buttonOK_Click(object sender, EventArgs e)
         {
             EditedSubtitle = _subtitle;
@@ -2112,6 +2698,53 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 nikseUpDownSimilarity.Visible = true;
             }
 
+            if (engine.Id == TextToSpeechEngineId.MiniMax)
+            {
+                nikseTextBoxApiKey.Text = Configuration.Settings.Tools.TextToSpeechMiniMaxApiKey;
+                labelApiKey.Visible = true;
+                nikseTextBoxApiKey.Visible = true;
+
+                if (_miniMaxVoices.Count == 0)
+                {
+                    _miniMaxVoices.AddRange(GetMiniMaxVoices(true));
+                }
+
+                foreach (var voice in _miniMaxVoices)
+                {
+                    nikseComboBoxVoice.Items.Add(voice.ToString());
+                }
+
+                labelRegion.Text = LanguageSettings.Current.AudioToText.Model;
+                labelRegion.Visible = true;
+                nikseComboBoxRegion.Items.Clear();
+                nikseComboBoxRegion.Items.Add("speech-2.6-hd");
+                nikseComboBoxRegion.Items.Add("speech-2.6-turbo");
+                nikseComboBoxRegion.Items.Add("speech-02-hd");
+
+                nikseComboBoxRegion.Text = Configuration.Settings.Tools.TextToSpeechMiniMaxModel;
+                if (nikseComboBoxRegion.SelectedIndex < 0)
+                {
+                    nikseComboBoxRegion.SelectedIndex = 0;
+                }
+                nikseComboBoxRegion.Visible = true;
+
+                labelStability.Text = "Speed";
+                labelSimilarity.Text = "Volume";
+                labelStability.Visible = true;
+                labelSimilarity.Visible = true;
+
+                nikseUpDownStability.Minimum = 50;
+                nikseUpDownStability.Maximum = 200;
+                nikseUpDownStability.Value = (decimal)Configuration.Settings.Tools.TextToSpeechMiniMaxSpeed * 100;
+
+                nikseUpDownSimilarity.Minimum = 50;
+                nikseUpDownSimilarity.Maximum = 200;
+                nikseUpDownSimilarity.Value = (decimal)Configuration.Settings.Tools.TextToSpeechMiniMaxVolume * 100;
+
+                nikseUpDownStability.Visible = true;
+                nikseUpDownSimilarity.Visible = true;
+            }
+
             if (nikseComboBoxVoice.Items.Count > 0 && nikseComboBoxVoice.SelectedIndex < 0)
             {
                 SetFirstLanguageHitAsVoice();
@@ -2308,6 +2941,61 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                                     var tsi = new ToolStripMenuItem();
                                     tsi.Tag = new ActorAndVoice { Voice = voice.Voice, VoiceIndex = voices.IndexOf(voice) };
                                     tsi.Text = voice.Voice + " (" + voice.Gender + ")";
+                                    tsi.Click += (x, args) =>
+                                    {
+                                        var a = (ActorAndVoice)(x as ToolStripItem).Tag;
+                                        SetActor(a);
+                                    };
+                                    parent.DropDownItems.Add(tsi);
+                                }
+
+                                if (Configuration.Settings.General.UseDarkTheme)
+                                {
+                                    DarkTheme.SetDarkTheme(parent);
+                                }
+                            }
+                        }
+                    }
+
+                    else if (engine.Id == TextToSpeechEngineId.MiniMax)
+                    {
+                        var voices = _miniMaxVoices;
+                        foreach (var voiceLanguage in voices
+                            .GroupBy(p => p.Language)
+                            .OrderBy(p => p.Key))
+                        {
+                            if (voiceLanguage.Count() == 1)
+                            {
+                                var voice = voiceLanguage.First();
+                                var tsi = new ToolStripMenuItem();
+                                tsi.Tag = new ActorAndVoice
+                                {
+                                    Voice = voice.ToString(),
+                                    VoiceIndex = voices.IndexOf(voice)
+                                };
+                                tsi.Text = voice.ToString();
+                                tsi.Click += (x, args) =>
+                                {
+                                    var a = (ActorAndVoice)(x as ToolStripItem).Tag;
+                                    SetActor(a);
+                                };
+                                contextMenuStripActors.Items.Add(tsi);
+                            }
+                            else
+                            {
+                                var parent = new ToolStripMenuItem();
+                                parent.Text = voiceLanguage.Key;
+                                contextMenuStripActors.Items.Add(parent);
+
+                                foreach (var voice in voiceLanguage.OrderBy(p => p.Voice).ToList())
+                                {
+                                    var tsi = new ToolStripMenuItem();
+                                    tsi.Tag = new ActorAndVoice
+                                    {
+                                        Voice = voice.ToString(),
+                                        VoiceIndex = voices.IndexOf(voice)
+                                    };
+                                    tsi.Text = $"{voice.Voice} ({voice.Gender}) - {voice.Description}";
                                     tsi.Click += (x, args) =>
                                     {
                                         var a = (ActorAndVoice)(x as ToolStripItem).Tag;
@@ -2928,7 +3616,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
         private string GetEngineAudioExtension()
         {
             var engine = _engines.First(p => p.Index == nikseComboBoxEngine.SelectedIndex);
-            if (engine.Id == TextToSpeechEngineId.ElevenLabs || engine.Id == TextToSpeechEngineId.AzureTextToSpeech)
+            if (engine.Id == TextToSpeechEngineId.ElevenLabs || engine.Id == TextToSpeechEngineId.AzureTextToSpeech || engine.Id == TextToSpeechEngineId.MiniMax)
             {
                 return ".mp3";
             }
@@ -3005,6 +3693,11 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 Configuration.Settings.Tools.TextToSpeechMurfPitch = (int)nikseUpDownStability.Value;
                 Configuration.Settings.Tools.TextToSpeechMurfRate = (int)nikseUpDownSimilarity.Value;
             }
+            else if (engine.Id == TextToSpeechEngineId.MiniMax)
+            {
+                Configuration.Settings.Tools.TextToSpeechMiniMaxSpeed = (double)nikseUpDownStability.Value / 100.0;
+                Configuration.Settings.Tools.TextToSpeechMiniMaxVolume = (double)nikseUpDownSimilarity.Value / 100.0;
+            }
         }
 
         private void HandleError(Exception ex)
@@ -3045,7 +3738,14 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 Configuration.Settings.Tools.TextToSpeechMurfVoice = nikseComboBoxVoice.Text;
             }
 
-            Configuration.Settings.Tools.TextToSpeechEngine = engine.Id.ToString();
+            else if (engine.Id == TextToSpeechEngineId.MiniMax)
+            {
+                Configuration.Settings.Tools.TextToSpeechMiniMaxApiKey = nikseTextBoxApiKey.Text;
+                Configuration.Settings.Tools.TextToSpeechMiniMaxModel = nikseComboBoxRegion.Text;
+                Configuration.Settings.Tools.TextToSpeechMiniMaxVoice = nikseComboBoxVoice.Text;
+            }
+
+                Configuration.Settings.Tools.TextToSpeechEngine = engine.Id.ToString();
             Configuration.Settings.Tools.TextToSpeechLastVoice = nikseComboBoxVoice.Text;
             Configuration.Settings.Tools.TextToSpeechAddToVideoFile = checkBoxAddToVideoFile.Checked;
             Configuration.Settings.Tools.TextToSpeechPreview = checkBoxShowPreview.Checked;
@@ -3166,6 +3866,22 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 nikseComboBoxEngine_SelectedIndexChanged(null, null);
             }
 
+            else if (engine.Id == TextToSpeechEngineId.MiniMax)
+            {
+                _miniMaxVoices.Clear();
+                var voices = GetMiniMaxVoices(false);
+                if (voices.Count == 0)
+                {
+                    MessageBox.Show("Failed to get MiniMax voices. Using default voices.");
+                    _miniMaxVoices.AddRange(GetDefaultMiniMaxVoices());
+                }
+                else
+                {
+                    _miniMaxVoices.AddRange(voices);
+                }
+                nikseComboBoxEngine_SelectedIndexChanged(null, null);
+            }
+
             return true;
         }
 
@@ -3252,5 +3968,137 @@ namespace Nikse.SubtitleEdit.Forms.Tts
         private void nikseComboBoxLanguage_SelectedIndexChanged(object sender, EventArgs e)
         {
         }
+
+        //add button ghép audio
+        private async void ButtonMergeFromFolder_Click(object sender, EventArgs e)
+        {
+            using (var folderDialog = new FolderBrowserDialog())
+            {
+                folderDialog.Description = "Select folder containing rendered audio files";
+                folderDialog.ShowNewFolderButton = false;
+
+                if (folderDialog.ShowDialog() != DialogResult.OK)
+                {
+                    return;
+                }
+
+                var waveFolder = folderDialog.SelectedPath;
+
+                // 1. Lấy danh sách file audio
+                var fileNameAndSpeedFactors = GetAudioFileList(waveFolder);
+
+                if (fileNameAndSpeedFactors.Count == 0)
+                {
+                    MessageBox.Show("No audio files found. Files should be named 0.wav, 1.wav, etc.");
+                    return;
+                }
+
+                // 2. Tạm thời gán _waveFolder để MergeAudioParagraphs hoạt động
+                var originalWaveFolder = _waveFolder;
+                _waveFolder = waveFolder;
+
+                try
+                {
+                    // 3. Gọi phương thức merge đã có
+                    var mergedFile = MergeAudioParagraphs(fileNameAndSpeedFactors);
+
+                    if (!string.IsNullOrEmpty(mergedFile) && File.Exists(mergedFile))
+                    {
+                        // 4. Đổi tên file kết quả
+                        var resultFile = Path.Combine(waveFolder, "merged_audio.wav");
+                        if (File.Exists(resultFile))
+                        {
+                            File.Delete(resultFile);
+                        }
+                        File.Move(mergedFile, resultFile);
+
+                        // 5. Mở thư mục
+                        UiUtil.OpenFolder(waveFolder);
+                        MessageBox.Show($"Audio merged successfully!\nSaved to: {resultFile}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error: {ex.Message}");
+                }
+                finally
+                {
+                    _waveFolder = originalWaveFolder;
+                }
+            }
+        }
+
+        private List<FileNameAndSpeedFactor> GetAudioFileList(string folder)
+        {
+            var files = new List<FileNameAndSpeedFactor>();
+
+            // Lấy tất cả file .wav và .mp3, sắp xếp theo số
+            var wavFiles = Directory.GetFiles(folder, "*.wav")
+                .Select(f => new { Path = f, Index = GetIndexFromFileName(f) })
+                .Where(x => x.Index >= 0)
+                .OrderBy(x => x.Index)
+                .ToList();
+
+            var mp3Files = Directory.GetFiles(folder, "*.mp3")
+                .Select(f => new { Path = f, Index = GetIndexFromFileName(f) })
+                .Where(x => x.Index >= 0)
+                .OrderBy(x => x.Index)
+                .ToList();
+
+            // Tạo dictionary để dễ truy cập
+            var fileDict = new Dictionary<int, string>();
+
+            foreach (var wav in wavFiles)
+            {
+                fileDict[wav.Index] = wav.Path;
+            }
+
+            // Chỉ dùng mp3 nếu không có wav
+            foreach (var mp3 in mp3Files)
+            {
+                if (!fileDict.ContainsKey(mp3.Index))
+                {
+                    fileDict[mp3.Index] = mp3.Path;
+                }
+            }
+
+            // Chuyển thành list theo thứ tự
+            if (fileDict.Any())
+            {
+                int maxIndex = fileDict.Keys.Max();
+                for (int i = 0; i <= maxIndex; i++)
+                {
+                    if (fileDict.ContainsKey(i))
+                    {
+                        files.Add(new FileNameAndSpeedFactor
+                        {
+                            Filename = fileDict[i],
+                            Factor = 1
+                        });
+                    }
+                    else
+                    {
+                        files.Add(null); // File này bị thiếu
+                    }
+                }
+            }
+
+            return files;
+        }
+
+        private int GetIndexFromFileName(string filePath)
+        {
+            var fileName = Path.GetFileNameWithoutExtension(filePath);
+
+            // Thử parse số từ tên file
+            if (int.TryParse(fileName, out int index))
+            {
+                return index;
+            }
+
+            return -1;
+        }
+
+
     }
 }

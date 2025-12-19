@@ -31,4 +31,22 @@
             SortIndex = 0;
         }
     }
+
+
+    public class MiniMaxVoice
+    {
+        public string Voice { get; set; }
+        public string DisplayName { get; set; }
+        public string Language { get; set; }
+        public string Gender { get; set; }
+        public string Description { get; set; }
+
+        // Thêm SortIndex giống ElevenLabModel
+        public int SortIndex { get; set; }
+
+        public override string ToString()
+        {
+            return string.IsNullOrEmpty(DisplayName) ? Voice : DisplayName;
+        }
+    }
 }
