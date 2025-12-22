@@ -522,6 +522,9 @@ namespace Nikse.SubtitleEdit.Forms
             labelDuration.Text = _languageGeneral.Duration;
             buttonAutoBreak.Text = _language.AutoBreak;
             buttonUnBreak.Text = _language.Unbreak;
+            buttonVoice1.Text = _language.ButtonVoice1;
+            buttonVoice2.Text = _language.ButtonVoice2;
+            buttonVoice3.Text = _language.ButtonVoice3;
             buttonSplitLine.Text = _languageGeneral.SplitLine;
             subtitleListView1.InitializeLanguage(_languageGeneral, Configuration.Settings);
             labelLanguage.Text = LanguageSettings.Current.ChooseLanguage.Language;

@@ -44,9 +44,20 @@
         // Thêm SortIndex giống ElevenLabModel
         public int SortIndex { get; set; }
 
+        // ⭐ THÊM
+        public AudioConfig AudioConfig { get; set; }
+
         public override string ToString()
         {
             return string.IsNullOrEmpty(DisplayName) ? Voice : DisplayName;
         }
     }
+    public class AudioConfig
+    {
+        public double Speed { get; set; } = 1.0;
+        public int Pitch { get; set; } = 0;
+        public double Volume { get; set; } = 1.0;
+    }
 }
+
+  

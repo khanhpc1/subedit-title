@@ -1,4 +1,5 @@
-﻿using System.Windows.Forms;
+﻿using System.Drawing;
+using System.Windows.Forms;
 using Nikse.SubtitleEdit.Controls;
 using Nikse.SubtitleEdit.Core.Common;
 
@@ -549,6 +550,10 @@ namespace Nikse.SubtitleEdit.Forms
             this.labelText = new Nikse.SubtitleEdit.Controls.NikseLabel();
             this.textBoxListViewTextOriginal = new Nikse.SubtitleEdit.Controls.SETextBox();
             this.buttonAutoBreak = new System.Windows.Forms.Button();
+            this.labelVoice = new System.Windows.Forms.Button();
+            this.buttonVoice1 = new System.Windows.Forms.Button();
+            this.buttonVoice2 = new System.Windows.Forms.Button();
+            this.buttonVoice3 = new System.Windows.Forms.Button();
             this.labelTextLineLengths = new System.Windows.Forms.Label();
             this.labelTextLineTotal = new System.Windows.Forms.Label();
             this.labelCharactersPerSecond = new System.Windows.Forms.Label();
@@ -4831,6 +4836,10 @@ namespace Nikse.SubtitleEdit.Forms
             this.groupBoxEdit.Controls.Add(this.labelText);
             this.groupBoxEdit.Controls.Add(this.textBoxListViewTextOriginal);
             this.groupBoxEdit.Controls.Add(this.buttonAutoBreak);
+            this.groupBoxEdit.Controls.Add(this.buttonVoice1);
+            this.groupBoxEdit.Controls.Add(this.buttonVoice2);
+            this.groupBoxEdit.Controls.Add(this.buttonVoice3);
+            this.groupBoxEdit.Controls.Add(this.labelVoice);
             this.groupBoxEdit.Controls.Add(this.labelTextLineLengths);
             this.groupBoxEdit.Controls.Add(this.labelTextLineTotal);
             this.groupBoxEdit.Controls.Add(this.labelCharactersPerSecond);
@@ -5519,11 +5528,61 @@ namespace Nikse.SubtitleEdit.Forms
             this.buttonAutoBreak.UseVisualStyleBackColor = true;
             this.buttonAutoBreak.Click += new System.EventHandler(this.ButtonAutoBreakClick);
             // 
+
+            // buttonVoice
+            // 
+            // labelVoice
+            // 
+            this.labelVoice.Location = new System.Drawing.Point(440, 58);
+            this.labelVoice.Name = "labelVoice";
+            this.labelVoice.Size = new System.Drawing.Size(114, 23);
+            this.labelVoice.TabIndex = 101;
+            this.labelVoice.Text = "Voice:";
+            this.labelVoice.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+
+            // 
+            // buttonVoice1
+            // 
+            this.buttonVoice1.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonVoice1.Location = new System.Drawing.Point(620, 85);
+            this.buttonVoice1.Name = "buttonVoice1";
+            this.buttonVoice1.Size = new System.Drawing.Size(114, 23);
+            this.buttonVoice1.TabIndex = 102;
+            this.buttonVoice1.Text = "Voice1";
+            this.buttonVoice1.UseVisualStyleBackColor = true;
+            this.buttonVoice1.Click += new System.EventHandler(this.ButtonVoice1Click);
+
+            // 
+            // buttonVoice2
+            // 
+            this.buttonVoice2.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonVoice2.Location = new System.Drawing.Point(620, 115);
+            this.buttonVoice2.Name = "buttonVoice2";
+            this.buttonVoice2.Size = new System.Drawing.Size(114, 23);
+            this.buttonVoice2.TabIndex = 103;
+            this.buttonVoice2.Text = "Voice2";
+            this.buttonVoice2.UseVisualStyleBackColor = true;
+            this.buttonVoice2.Click += new System.EventHandler(this.ButtonVoice2Click);
+
+            // 
+            // buttonVoice3
+            // 
+            this.buttonVoice3.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonVoice3.Location = new System.Drawing.Point(620, 145);
+            this.buttonVoice3.Name = "buttonVoice3";
+            this.buttonVoice3.Size = new System.Drawing.Size(114, 23);
+            this.buttonVoice3.TabIndex = 104;
+            this.buttonVoice3.Text = "Voice3";
+            this.buttonVoice3.UseVisualStyleBackColor = true;
+            this.buttonVoice3.Click += new System.EventHandler(this.ButtonVoice3Click);
+
+            //
+
             // labelTextLineLengths
             // 
             this.labelTextLineLengths.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
             this.labelTextLineLengths.AutoSize = true;
-            this.labelTextLineLengths.Location = new System.Drawing.Point(239, 115);
+            this.labelTextLineLengths.Location = new System.Drawing.Point(239, 165);
             this.labelTextLineLengths.Name = "labelTextLineLengths";
             this.labelTextLineLengths.Size = new System.Drawing.Size(108, 13);
             this.labelTextLineLengths.TabIndex = 12;
@@ -6027,6 +6086,7 @@ namespace Nikse.SubtitleEdit.Forms
 
         #endregion
 
+
         private System.Windows.Forms.StatusStrip statusStrip1;
         private System.Windows.Forms.ToolStrip toolStrip1;
         private System.Windows.Forms.MenuStrip menuStrip1;
@@ -6095,6 +6155,10 @@ namespace Nikse.SubtitleEdit.Forms
         private System.Windows.Forms.ToolStripMenuItem mergeAfterToolStripMenuItem;
         private System.Windows.Forms.ToolStripSeparator toolStripSeparator8;
         private System.Windows.Forms.Button buttonAutoBreak;
+        private System.Windows.Forms.Button labelVoice;
+        private System.Windows.Forms.Button buttonVoice1;
+        private System.Windows.Forms.Button buttonVoice2;
+        private System.Windows.Forms.Button buttonVoice3;
         private System.Windows.Forms.ToolStripMenuItem removeFormattinglToolStripMenuItem;
         private System.Windows.Forms.Label labelTextLineLengths;
         private Nikse.SubtitleEdit.Controls.NikseUpDown numericUpDownDuration;
@@ -6571,5 +6635,8 @@ namespace Nikse.SubtitleEdit.Forms
         private ToolStripMenuItem generaeTransparentVideoWithSubtitleToolStripMenuItem;
         private ToolStripMenuItem toolStripMenuItemConvertActors;
         private ToolStripMenuItem toolStripMenuItemCombineWaveformAndSpectrogram;
+
+
+
     }
 }

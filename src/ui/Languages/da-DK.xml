@@ -1631,7 +1631,7 @@ Vi udnytter billedets indre rytme.</CreateSimpleChainingToolTip>
       <UndoChangesInEditPanel>Fortryd ændringer</UndoChangesInEditPanel>
       <Previous>&lt;Forrige</Previous>
       <Next>Næste&gt;</Next>
-      <AutoBreak>Auto br</AutoBreak>
+      <AutoBreak>Auto br 1</AutoBreak>
       <Unbreak>&amp;Ombryd</Unbreak>
     </Controls>
     <VideoControls>

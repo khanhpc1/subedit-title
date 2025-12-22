@@ -242,7 +242,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
            
         }
 
-        private async void ButtonMergeAudio_Click(object sender, EventArgs e)
+        private void ButtonMergeAudio_Click(object sender, EventArgs e)
         {
             SaveConfiguration();
 
@@ -1892,61 +1892,241 @@ namespace Nikse.SubtitleEdit.Forms.Tts
 
         //minimax voice
 
-        private async Task<bool> GenerateParagraphAudioMiniMax(Subtitle subtitle, bool showProgressBar, string overrideFileName)
+        //    private async Task<bool> GenerateParagraphAudioMiniMax(
+        //Subtitle subtitle,
+        //bool showProgressBar,
+        //string overrideFileName)
+        //    {
+        //        // =====================================================
+        //        // 1️⃣ PARSE AI84 LOGIN (email|password)
+        //        // =====================================================
+        //        if (string.IsNullOrWhiteSpace(nikseTextBoxApiKey.Text) ||
+        //            !nikseTextBoxApiKey.Text.Contains("|"))
+        //        {
+        //            MessageBox.Show("API field must be: email|password");
+        //            return false;
+        //        }
+
+        //        var parts = nikseTextBoxApiKey.Text.Split('|');
+        //        var email = parts[0].Trim();
+        //        var password = parts[1].Trim();
+
+        //        // =====================================================
+        //        // 2️⃣ LOGIN → API KEY
+        //        // =====================================================
+        //        var bearer = await Ai84LoginAsync(email, password);
+        //        if (string.IsNullOrEmpty(bearer))
+        //        {
+        //            MessageBox.Show("AI84 login failed");
+        //            return false;
+        //        }
+
+        //        var apiKey = await Ai84GetApiKeyAsync(bearer);
+        //        if (string.IsNullOrEmpty(apiKey))
+        //        {
+        //            MessageBox.Show("AI84 API key not found");
+        //            return false;
+        //        }
+
+        //        using (var httpClient = new HttpClient())
+        //        {
+        //            httpClient.Timeout = TimeSpan.FromSeconds(60);
+        //            httpClient.DefaultRequestHeaders.Add("xi-api-key", apiKey);
+
+        //            progressBar1.Maximum = subtitle.Paragraphs.Count;
+        //            progressBar1.Value = 0;
+        //            progressBar1.Visible = showProgressBar;
+
+        //            var voices = _miniMaxVoices;
+        //            var model = nikseComboBoxRegion.Text;
+        //            if (string.IsNullOrEmpty(model))
+        //                model = "speech-02-hd";
+
+        //            for (int index = 0; index < subtitle.Paragraphs.Count; index++)
+        //            {
+        //                if (_abort) return false;
+
+        //                if (showProgressBar)
+        //                {
+        //                    progressBar1.Value = index + 1;
+        //                    labelProgress.Text = string.Format(
+        //                        LanguageSettings.Current.TextToSpeech.GeneratingSpeechFromTextXOfY,
+        //                        index + 1,
+        //                        subtitle.Paragraphs.Count);
+        //                }
+
+        //                var p = subtitle.Paragraphs[index];
+        //                if (string.IsNullOrWhiteSpace(p.Text))
+        //                    continue;
+
+        //                // ===== parse [n] =====
+        //                int voiceNumber = 0;
+        //                var match = Regex.Match(p.Text, @"\[(\d+)\]");
+        //                if (match.Success)
+        //                    voiceNumber = int.Parse(match.Groups[1].Value);
+
+        //                var cleanText = Regex.Replace(p.Text, @"\[\d+\]", "").Trim();
+
+        //                // ===== select voice (GIỮ LOGIC CŨ) =====
+        //                MiniMaxVoice selectedVoice = null;
+
+        //                if (voiceNumber > 0 && voiceNumber <= voices.Count)
+        //                    selectedVoice = voices[voiceNumber - 1];
+
+        //                if (selectedVoice == null &&
+        //                    _actorAndVoices.Count > 0 &&
+        //                    !string.IsNullOrEmpty(p.Actor))
+        //                {
+        //                    var f = _actorAndVoices.FirstOrDefault(x => x.Actor == p.Actor);
+        //                    if (f != null && f.VoiceIndex >= 0 && f.VoiceIndex < voices.Count)
+        //                        selectedVoice = voices[f.VoiceIndex];
+        //                }
+
+        //                if (selectedVoice == null)
+        //                    selectedVoice = voices.First();
+
+        //                // =====================================================
+        //                // CREATE ASYNC JOB
+        //                // =====================================================
+        //                var createBody = new
+        //                {
+        //                    canonical_voice_id = selectedVoice.Voice,
+        //                    text = cleanText,
+        //                    model = model
+        //                };
+
+        //                var createReq = new HttpRequestMessage(
+        //                    HttpMethod.Post,
+        //                    "https://api.ai84.pro/v1/minimax/text-to-speech/async");
+
+        //                createReq.Content = new StringContent(
+        //                    JsonConvert.SerializeObject(createBody),
+        //                    Encoding.UTF8,
+        //                    "application/json");
+
+        //                var createRes = await httpClient.SendAsync(createReq);
+        //                if (!createRes.IsSuccessStatusCode)
+        //                {
+        //                    MessageBox.Show("MiniMax create job failed");
+        //                    return false;
+        //                }
+
+        //                var createJson = JObject.Parse(await createRes.Content.ReadAsStringAsync());
+        //                var jobId = createJson["job_id"]?.ToString();
+        //                if (string.IsNullOrEmpty(jobId))
+        //                {
+        //                    MessageBox.Show("MiniMax job_id missing");
+        //                    return false;
+        //                }
+
+        //                // =====================================================
+        //                // POLL JOB (ĐÚNG API AI84)
+        //                // =====================================================
+        //                string audioUrl = null;
+
+        //                for (int retry = 0; retry < 60; retry++)
+        //                {
+        //                    await Task.Delay(1000);
+
+        //                    var pollReq = new HttpRequestMessage(
+        //                        HttpMethod.Get,
+        //                        $"https://api.ai84.pro/v1/minimax/text-to-speech/async/{jobId}");
+
+        //                    pollReq.Headers.Add("xi-api-key", apiKey);
+
+        //                    var pollRes = await httpClient.SendAsync(pollReq);
+        //                    if (!pollRes.IsSuccessStatusCode)
+        //                        continue;
+
+        //                    var pollJson = JObject.Parse(await pollRes.Content.ReadAsStringAsync());
+        //                    var job = pollJson["job"];
+        //                    if (job == null)
+        //                        continue;
+
+        //                    var status = job["status"]?.ToString();
+
+        //                    if (status == "done")
+        //                    {
+        //                        audioUrl = job["audio_url"]?.ToString();
+        //                        break;
+        //                    }
+
+        //                    if (status == "failed")
+        //                    {
+        //                        MessageBox.Show("MiniMax failed: " + job["error_message"]);
+        //                        return false;
+        //                    }
+        //                }
+
+        //                if (string.IsNullOrEmpty(audioUrl))
+        //                {
+        //                    MessageBox.Show("MiniMax job timeout");
+        //                    return false;
+        //                }
+
+        //                // =====================================================
+        //                // DOWNLOAD AUDIO
+        //                // =====================================================
+        //                var audioBytes = await httpClient.GetByteArrayAsync(audioUrl);
+
+        //                var outputFile = Path.Combine(
+        //                    _waveFolder,
+        //                    string.IsNullOrEmpty(overrideFileName)
+        //                        ? index + ".mp3"
+        //                        : overrideFileName.Replace(".wav", ".mp3"));
+
+        //                File.WriteAllBytes(outputFile, audioBytes);
+        //                Application.DoEvents();
+        //            }
+
+        //            progressBar1.Visible = false;
+        //            labelProgress.Text = string.Empty;
+        //            return true;
+        //        }
+        //    }
+
+        private async Task<bool> GenerateParagraphAudioMiniMax(
+            Subtitle subtitle,
+            bool showProgressBar,
+            string overrideFileName)
         {
+            // =====================================================
+            // 1️⃣ API KEY INPUT
+            // =====================================================
             if (string.IsNullOrWhiteSpace(nikseTextBoxApiKey.Text))
             {
-                MessageBox.Show("Please add API key");
-                nikseTextBoxApiKey.Focus();
+                MessageBox.Show("Please enter API key (sk-xxx)");
                 return false;
             }
 
-            // ===============================
-            // ⭐ LẤY DANH SÁCH API KEYS (giống ElevenLabs)
-            // ===============================
-            var apiKeys = nikseTextBoxApiKey.Text.Split('|')
-                .Select(k => k.Trim())
-                .Where(k => !string.IsNullOrEmpty(k))
-                .ToArray();
+            var apiKey = nikseTextBoxApiKey.Text.Trim();
 
-            if (apiKeys.Length == 0)
-            {
-                MessageBox.Show("Please add at least one API key");
-                nikseTextBoxApiKey.Focus();
-                return false;
-            }
-
-            // Validate model
-            var model = nikseComboBoxRegion.Text;
-            var validModels = new[] { "speech-2.6-hd", "speech-2.6-turbo", "speech-02-hd" };
-            if (!validModels.Contains(model))
-            {
-                model = "speech-2.6-hd"; // default fallback
-            }
-
+            // =====================================================
+            // 2️⃣ HTTP CLIENT
+            // =====================================================
             using (var httpClient = new HttpClient())
             {
-                httpClient.Timeout = TimeSpan.FromSeconds(30);
-                httpClient.DefaultRequestHeaders.TryAddWithoutValidation("Content-Type", "application/json");
+                httpClient.Timeout = TimeSpan.FromSeconds(60);
+                httpClient.DefaultRequestHeaders.Add("xi-api-key", apiKey);
 
-                progressBar1.Value = 0;
                 progressBar1.Maximum = subtitle.Paragraphs.Count;
+                progressBar1.Value = 0;
                 progressBar1.Visible = showProgressBar;
 
                 var voices = _miniMaxVoices;
-                var uiSelectedVoiceName = nikseComboBoxVoice.Text;
 
-                // ===============================
-                // ⭐ GÁN SORTINDEX CHUẨN 1–BASED (giống ElevenLabs)
-                // ===============================
-                for (int i = 0; i < voices.Count; i++)
-                {
-                    voices[i].SortIndex = i + 1;
-                }
+                // DEFAULT MODEL THEO SPEC
+                var model = nikseComboBoxRegion.Text;
+                if (string.IsNullOrEmpty(model))
+                    model = "speech-2.6-turbo";
 
+                // =====================================================
+                // 3️⃣ LOOP SUBTITLE
+                // =====================================================
                 for (int index = 0; index < subtitle.Paragraphs.Count; index++)
                 {
-                    if (_abort) return false;
+                    if (_abort)
+                        return false;
 
                     if (showProgressBar)
                     {
@@ -1961,224 +2141,156 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                     if (string.IsNullOrWhiteSpace(p.Text))
                         continue;
 
-                    // ===============================
-                    // ⭐ LẤY TAG [n] TRONG TEXT (giống ElevenLabs)
-                    // ===============================
+                    // =============================
+                    // PARSE [n] TAG
+                    // =============================
                     int voiceNumber = 0;
                     var match = Regex.Match(p.Text, @"\[(\d+)\]");
                     if (match.Success)
                         voiceNumber = int.Parse(match.Groups[1].Value);
 
-                    // Xóa tag [n] khỏi text
                     var cleanText = Regex.Replace(p.Text, @"\[\d+\]", "").Trim();
 
-                    // ===============================
-                    // ⭐ CHỌN GIỌNG THEO THỨ TỰ (giống ElevenLabs)
-                    // ===============================
+                    // =============================
+                    // SELECT VOICE (GIỮ LOGIC CŨ)
+                    // =============================
                     MiniMaxVoice selectedVoice = null;
 
-                    // CASE 1: Có tag [n]
                     if (voiceNumber > 0 && voiceNumber <= voices.Count)
-                    {
-                        selectedVoice = voices[voiceNumber - 1]; // CHÍNH XÁC: Index list = n - 1
-                    }
+                        selectedVoice = voices[voiceNumber - 1];
 
-                    // CASE 2: Actor override
                     if (selectedVoice == null &&
                         _actorAndVoices.Count > 0 &&
                         !string.IsNullOrEmpty(p.Actor))
                     {
                         var f = _actorAndVoices.FirstOrDefault(x => x.Actor == p.Actor);
-                        if (f != null)
+                        if (f != null &&
+                            f.VoiceIndex >= 0 &&
+                            f.VoiceIndex < voices.Count)
                         {
-                            // Tìm bằng VoiceIndex đã lưu (nếu có)
-                            if (f.VoiceIndex >= 0 && f.VoiceIndex < voices.Count)
-                            {
-                                selectedVoice = voices[f.VoiceIndex];
-                            }
-                            else
-                            {
-                                // Tìm bằng tên giọng (fallback)
-                                selectedVoice = voices.FirstOrDefault(x => x.ToString() == f.Voice);
-                            }
+                            selectedVoice = voices[f.VoiceIndex];
                         }
                     }
 
-                    // CASE 3: UI chọn giọng
-                    if (selectedVoice == null)
-                        selectedVoice = voices.FirstOrDefault(x => x.ToString() == uiSelectedVoiceName);
-
-                    // CASE 4: fallback cuối
                     if (selectedVoice == null)
                         selectedVoice = voices.First();
 
-                    // ===============================
-                    // ⭐ TẠO REQUEST BODY
-                    // ===============================
-                    var speed = (double)nikseUpDownStability.Value / 100.0;
-                    var volume = (double)nikseUpDownSimilarity.Value / 100.0;
+                    var audioCfg = selectedVoice.AudioConfig ?? new AudioConfig();
 
-                    var requestBody = new
+                    // clamp an toàn
+                    double speed = audioCfg.Speed < 0.5 ? 0.5 :
+                          audioCfg.Speed > 1.5 ? 1.5 : audioCfg.Speed;
+
+                    int pitch = audioCfg.Pitch < -5 ? -5 :
+                                audioCfg.Pitch > 5 ? 5 : audioCfg.Pitch;
+
+                    double volume = audioCfg.Volume < 0.5 ? 0.5 :
+                                    audioCfg.Volume > 2.0 ? 2.0 : audioCfg.Volume;
+
+
+                    // =====================================================
+                    // 4️⃣ CREATE ASYNC JOB (ĐÚNG SPEC)
+                    // =====================================================
+                    var createBody = new
                     {
-                        model = model,
+                        canonical_voice_id = selectedVoice.Voice,
                         text = cleanText,
-                        stream = false,
+                        model = model,
+
+                        // OPTIONAL – THEO SPEC
+                        speed = speed,
+                        pitch = pitch,
+                        volume = volume,
+                        format = "mp3",
+                        sample_rate = 44100,
+                        channel = 1,
                         language_boost = "auto",
-                        output_format = "hex",
-                        voice_setting = new
-                        {
-                            voice_id = selectedVoice.Voice,
-                            speed = speed,
-                            vol = volume,
-                            pitch = 0
-                        },
-                        audio_setting = new
-                        {
-                            sample_rate = 32000,
-                            bitrate = 128000,
-                            format = "mp3",
-                            channel = 1
-                        }
+                        client_task_uuid = Guid.NewGuid().ToString()
                     };
 
-                    var jsonBody = JsonConvert.SerializeObject(requestBody);
-                    var url = "https://api.minimax.io/v1/t2a_v2";
+                    var createReq = new HttpRequestMessage(
+                        HttpMethod.Post,
+                        "https://api.ai84.pro/v1/minimax/text-to-speech/async");
 
-                    // ===============================
-                    // ⭐ GỌI API VỚI FALLBACK KEYS (giống ElevenLabs)
-                    // ===============================
-                    HttpResponseMessage response = null;
-                    string errorMessage = string.Empty;
+                    createReq.Content = new StringContent(
+                        JsonConvert.SerializeObject(createBody),
+                        Encoding.UTF8,
+                        "application/json");
 
-                    foreach (var key in apiKeys)
+                    var createRes = await httpClient.SendAsync(createReq);
+                    if (!createRes.IsSuccessStatusCode)
                     {
-                        if (string.IsNullOrWhiteSpace(key))
+                        MessageBox.Show("MiniMax create job failed");
+                        return false;
+                    }
+
+                    var createJson = JObject.Parse(await createRes.Content.ReadAsStringAsync());
+                    var jobId = createJson["job_id"]?.ToString();
+
+                    if (string.IsNullOrEmpty(jobId))
+                    {
+                        MessageBox.Show("MiniMax job_id missing");
+                        return false;
+                    }
+
+                    // =====================================================
+                    // 5️⃣ POLL JOB
+                    // =====================================================
+                    string audioUrl = null;
+
+                    for (int retry = 0; retry < 60; retry++)
+                    {
+                        await Task.Delay(1000);
+
+                        var pollReq = new HttpRequestMessage(
+                            HttpMethod.Get,
+                            $"https://api.ai84.pro/v1/minimax/text-to-speech/async/{jobId}");
+
+                        pollReq.Headers.Add("xi-api-key", apiKey);
+
+                        var pollRes = await httpClient.SendAsync(pollReq);
+                        if (!pollRes.IsSuccessStatusCode)
                             continue;
 
-                        try
+                        var pollJson = JObject.Parse(await pollRes.Content.ReadAsStringAsync());
+                        var job = pollJson["job"];
+                        if (job == null)
+                            continue;
+
+                        var status = job["status"]?.ToString();
+
+                        if (status == "done")
                         {
-                            using (var req = new HttpRequestMessage(HttpMethod.Post, url))
-                            {
-                                req.Headers.Remove("Authorization");
-                                req.Headers.TryAddWithoutValidation("Authorization", $"Bearer {key}");
-                                req.Headers.TryAddWithoutValidation("Content-Type", "application/json");
-
-                                req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
-
-                                response = await httpClient.SendAsync(req);
-
-                                if (response.IsSuccessStatusCode)
-                                {
-                                    errorMessage = string.Empty;
-                                    break; // Thành công, thoát vòng lặp
-                                }
-
-                                var errorText = await response.Content.ReadAsStringAsync();
-                                errorMessage = $"Key failed: {response.StatusCode} - {errorText}";
-
-                                // KEY SAI → bỏ key
-                                if (errorText.Contains("invalid_api_key") ||
-                                    errorText.Contains("unauthorized") ||
-                                    errorText.Contains("forbidden"))
-                                {
-                                    continue; // thử key tiếp theo
-                                }
-
-                                // Bị chặn tạm thời → chuyển key tiếp
-                                if ((int)response.StatusCode == 429 ||
-                                    errorText.Contains("rate_limit") ||
-                                    errorText.Contains("quota_exceeded"))
-                                {
-                                    continue; // thử key tiếp theo
-                                }
-
-                                // lỗi khác → thử key tiếp theo
-                                continue;
-                            }
+                            audioUrl = job["audio_url"]?.ToString();
+                            break;
                         }
-                        catch (Exception ex)
+
+                        if (status == "failed")
                         {
-                            errorMessage = $"Key error: {ex.Message}";
-                            continue; // thử key tiếp theo
+                            MessageBox.Show("MiniMax failed: " + job["error_message"]);
+                            return false;
                         }
                     }
 
-                    if (response == null || !response.IsSuccessStatusCode)
+                    if (string.IsNullOrEmpty(audioUrl))
                     {
-                        MessageBox.Show($"All API keys failed.\nLast error: {errorMessage}");
+                        MessageBox.Show("MiniMax job timeout");
                         return false;
                     }
 
-                    // ===============================
-                    // ⭐ XỬ LÝ RESPONSE
-                    // ===============================
-                    var responseJson = await response.Content.ReadAsStringAsync();
-                    var parser = new SeJsonParser();
+                    // =====================================================
+                    // 6️⃣ DOWNLOAD AUDIO (OUTPUT GIỮ NGUYÊN)
+                    // =====================================================
+                    var audioBytes = await httpClient.GetByteArrayAsync(audioUrl);
 
-                    // Kiểm tra lỗi trong response (MiniMax format)
-                    if (responseJson.Contains("\"base_resp\""))
-                    {
-                        var baseResp = parser.GetFirstObject(responseJson, "base_resp");
-                        if (!string.IsNullOrEmpty(baseResp))
-                        {
-                            var statusCode = parser.GetFirstObject(baseResp, "status_code");
-                            var statusMsg = parser.GetFirstObject(baseResp, "status_msg");
-
-                            if (statusCode != "0") // 0 là thành công trong MiniMax
-                            {
-                                SeLogger.Error($"MiniMax API error: {statusCode} - {statusMsg}");
-                                MessageBox.Show($"MiniMax API error: {statusMsg}");
-                                return false;
-                            }
-                        }
-                    }
-
-                    var dataNode = parser.GetFirstObject(responseJson, "data");
-                    if (string.IsNullOrEmpty(dataNode))
-                    {
-                        SeLogger.Error($"MiniMax TTS: No data node in response");
-                        MessageBox.Show("MiniMax TTS: Invalid response format");
-                        return false;
-                    }
-
-                    var audioHex = parser.GetFirstObject(dataNode, "audio");
-                    if (string.IsNullOrEmpty(audioHex))
-                    {
-                        SeLogger.Error($"MiniMax TTS: No audio hex in response");
-                        MessageBox.Show("MiniMax TTS: No audio data in response");
-                        return false;
-                    }
-
-                    var audioBytes = HexToBytes(audioHex);
-                    if (audioBytes == null || audioBytes.Length == 0)
-                    {
-                        SeLogger.Error($"MiniMax TTS: Empty audio bytes");
-                        MessageBox.Show("MiniMax TTS: Empty audio data");
-                        return false;
-                    }
-
-                    // ===============================
-                    // ⭐ LƯU FILE AUDIO (SYNCHRONOUS cho .NET Framework)
-                    // ===============================
-                    var outputFileName = Path.Combine(
+                    var outputFile = Path.Combine(
                         _waveFolder,
                         string.IsNullOrEmpty(overrideFileName)
                             ? index + ".mp3"
                             : overrideFileName.Replace(".wav", ".mp3"));
 
-                    try
-                    {
-                        File.WriteAllBytes(outputFileName, audioBytes);
-                    }
-                    catch (Exception ex)
-                    {
-                        SeLogger.Error($"Failed to save audio file: {ex.Message}");
-                        MessageBox.Show($"Failed to save audio file: {ex.Message}");
-                        return false;
-                    }
+                    File.WriteAllBytes(outputFile, audioBytes);
 
-                    progressBar1.Refresh();
-                    labelProgress.Refresh();
                     Application.DoEvents();
                 }
 
@@ -2187,6 +2299,9 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 return true;
             }
         }
+
+
+
 
         private static byte[] HexToBytes(string hex)
         {
@@ -2429,6 +2544,48 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 }
     };
         }
+
+        private async Task<string> Ai84LoginAsync(string email, string password)
+        {
+            using (var client = new HttpClient())
+            {
+                var body = new
+                {
+                    email = email,
+                    password = password
+                };
+
+                var res = await client.PostAsync(
+                    "https://api.ai84.pro/v1/auth/login",
+                    new StringContent(JsonConvert.SerializeObject(body), Encoding.UTF8, "application/json"));
+
+                if (!res.IsSuccessStatusCode)
+                    return null;
+
+                var json = JObject.Parse(await res.Content.ReadAsStringAsync());
+                return json["token"]?.ToString();
+            }
+        }
+
+        private async Task<string> Ai84GetApiKeyAsync(string bearerToken)
+        {
+            using (var client = new HttpClient())
+            {
+                client.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Bearer", bearerToken);
+
+                var res = await client.GetAsync("https://api.ai84.pro/v1/auth/api-key");
+                if (!res.IsSuccessStatusCode)
+                    return null;
+
+                var json = JObject.Parse(await res.Content.ReadAsStringAsync());
+                return json["data"]?
+                    .FirstOrDefault(x => x["isActive"]?.Value<bool>() == true)?["apiKey"]?
+                    .ToString();
+            }
+        }
+
+
 
         private void buttonOK_Click(object sender, EventArgs e)
         {

@@ -1,37 +1,4 @@
-﻿using Nikse.SubtitleEdit.Controls;
-using Nikse.SubtitleEdit.Core.AudioToText;
-using Nikse.SubtitleEdit.Core.AutoTranslate;
-using Nikse.SubtitleEdit.Core.BluRaySup;
-using Nikse.SubtitleEdit.Core.Common;
-using Nikse.SubtitleEdit.Core.ContainerFormats;
-using Nikse.SubtitleEdit.Core.ContainerFormats.MaterialExchangeFormat;
-using Nikse.SubtitleEdit.Core.ContainerFormats.Matroska;
-using Nikse.SubtitleEdit.Core.ContainerFormats.Mp4;
-using Nikse.SubtitleEdit.Core.ContainerFormats.Mp4.Boxes;
-using Nikse.SubtitleEdit.Core.ContainerFormats.TransportStream;
-using Nikse.SubtitleEdit.Core.Enums;
-using Nikse.SubtitleEdit.Core.Forms;
-using Nikse.SubtitleEdit.Core.Interfaces;
-using Nikse.SubtitleEdit.Core.NetflixQualityCheck;
-using Nikse.SubtitleEdit.Core.SpellCheck;
-using Nikse.SubtitleEdit.Core.SubtitleFormats;
-using Nikse.SubtitleEdit.Core.VobSub;
-using Nikse.SubtitleEdit.Forms.Assa;
-using Nikse.SubtitleEdit.Forms.AudioToText;
-using Nikse.SubtitleEdit.Forms.Networking;
-using Nikse.SubtitleEdit.Forms.Ocr;
-using Nikse.SubtitleEdit.Forms.Options;
-using Nikse.SubtitleEdit.Forms.SeJobs;
-using Nikse.SubtitleEdit.Forms.ShotChanges;
-using Nikse.SubtitleEdit.Forms.Styles;
-using Nikse.SubtitleEdit.Forms.Translate;
-using Nikse.SubtitleEdit.Forms.VTT;
-using Nikse.SubtitleEdit.Logic;
-using Nikse.SubtitleEdit.Logic.CommandLineConvert;
-using Nikse.SubtitleEdit.Logic.Networking;
-using Nikse.SubtitleEdit.Logic.SeJob;
-using Nikse.SubtitleEdit.Logic.VideoPlayers;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -46,10 +13,45 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Nikse.SubtitleEdit.Controls;
+using Nikse.SubtitleEdit.Core.AudioToText;
+using Nikse.SubtitleEdit.Core.AutoTranslate;
+using Nikse.SubtitleEdit.Core.BluRaySup;
+using Nikse.SubtitleEdit.Core.Common;
+using Nikse.SubtitleEdit.Core.ContainerFormats;
+using Nikse.SubtitleEdit.Core.ContainerFormats.MaterialExchangeFormat;
+using Nikse.SubtitleEdit.Core.ContainerFormats.Matroska;
+using Nikse.SubtitleEdit.Core.ContainerFormats.Mp4;
+using Nikse.SubtitleEdit.Core.ContainerFormats.Mp4.Boxes;
+using Nikse.SubtitleEdit.Core.ContainerFormats.TransportStream;
+using Nikse.SubtitleEdit.Core.Enums;
+using Nikse.SubtitleEdit.Core.Forms;
+using Nikse.SubtitleEdit.Core.Interfaces;
+using Nikse.SubtitleEdit.Core.NetflixQualityCheck;
 using Nikse.SubtitleEdit.Core.Settings;
+using Nikse.SubtitleEdit.Core.SpellCheck;
+using Nikse.SubtitleEdit.Core.SubtitleFormats;
+using Nikse.SubtitleEdit.Core.VobSub;
+using Nikse.SubtitleEdit.Forms.Assa;
+using Nikse.SubtitleEdit.Forms.AudioToText;
+using Nikse.SubtitleEdit.Forms.Networking;
+using Nikse.SubtitleEdit.Forms.Ocr;
+using Nikse.SubtitleEdit.Forms.Options;
+using Nikse.SubtitleEdit.Forms.SeJobs;
+using Nikse.SubtitleEdit.Forms.ShotChanges;
+using Nikse.SubtitleEdit.Forms.Styles;
+using Nikse.SubtitleEdit.Forms.Translate;
 using Nikse.SubtitleEdit.Forms.Tts;
+using Nikse.SubtitleEdit.Forms.VTT;
+using Nikse.SubtitleEdit.Logic;
+using Nikse.SubtitleEdit.Logic.CommandLineConvert;
+using Nikse.SubtitleEdit.Logic.Networking;
+using Nikse.SubtitleEdit.Logic.SeJob;
+using Nikse.SubtitleEdit.Logic.VideoPlayers;
+using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 using CheckForUpdatesHelper = Nikse.SubtitleEdit.Logic.CheckForUpdatesHelper;
 using MessageBox = Nikse.SubtitleEdit.Forms.SeMsgBox.MessageBox;
+using TextBox = System.Windows.Forms.TextBox;
 using Timer = System.Windows.Forms.Timer;
 
 namespace Nikse.SubtitleEdit.Forms
@@ -340,7 +342,13 @@ namespace Nikse.SubtitleEdit.Forms
         {
             UiUtil.FixFonts(this, 10000);
             UiUtil.FixLargeFonts(tabControlModes, buttonAutoBreak);
+            UiUtil.FixLargeFonts(tabControlModes, buttonVoice1);
+            UiUtil.FixLargeFonts(tabControlModes, buttonVoice2);
+            UiUtil.FixLargeFonts(tabControlModes, buttonVoice3);
             UiUtil.FixLargeFonts(groupBoxEdit, buttonAutoBreak);
+            UiUtil.FixLargeFonts(groupBoxEdit, buttonVoice1);
+            UiUtil.FixLargeFonts(groupBoxEdit, buttonVoice2);
+            UiUtil.FixLargeFonts(groupBoxEdit, buttonVoice3);
             textBoxListViewTextOriginal.Top = textBoxListViewText.Top;
             UiUtil.InitializeSubtitleFont(textBoxListViewText);
             UiUtil.InitializeSubtitleFont(textBoxListViewTextOriginal);
@@ -377,6 +385,7 @@ namespace Nikse.SubtitleEdit.Forms
             {
                 UiUtil.PreInitialize(this);
                 InitializeComponent();
+                //InitializeVoiceButtons();
 
                 comboBoxSubtitleFormats.Padding = new Padding(2, 7, 2, 7);
                 comboBoxEncoding.Padding = new Padding(2, 7, 2, 7);
@@ -2064,6 +2073,10 @@ namespace Nikse.SubtitleEdit.Forms
             buttonPrevious.Text = _language.Controls.Previous;
             buttonNext.Text = _language.Controls.Next;
             buttonAutoBreak.Text = _language.Controls.AutoBreak;
+            labelVoice.Text = _language.Controls.LabelVoice;
+            buttonVoice1.Text = _language.Controls.ButtonVoice1;
+            buttonVoice2.Text = _language.Controls.ButtonVoice2;
+            buttonVoice3.Text = _language.Controls.ButtonVoice3;
             buttonUnBreak.Text = _language.Controls.Unbreak;
             buttonSplitLine.Text = _languageGeneral.SplitLine;
             ShowSourceLineNumber();
@@ -6202,6 +6215,7 @@ namespace Nikse.SubtitleEdit.Forms
         {
             buttonUnBreak.Visible = false;
             buttonAutoBreak.Visible = false;
+            buttonVoice1.Visible = false;
             buttonSplitLine.Visible = false;
             textBoxListViewTextOriginal.Visible = true;
             labelOriginalText.Visible = true;
@@ -10604,6 +10618,7 @@ namespace Nikse.SubtitleEdit.Forms
                 buttonNext.Enabled = false;
                 buttonUnBreak.Enabled = false;
                 buttonAutoBreak.Enabled = false;
+                buttonVoice1.Enabled = false;
                 numericUpDownLayer.Enabled = false;
                 labelLayer.Enabled = false;
                 labelText.Enabled = false;
@@ -10626,6 +10641,9 @@ namespace Nikse.SubtitleEdit.Forms
                 buttonNext.Enabled = true;
                 buttonUnBreak.Enabled = true;
                 buttonAutoBreak.Enabled = true;
+                buttonVoice1.Enabled = true;
+                buttonVoice2.Enabled = true;
+                buttonVoice3.Enabled = true;
                 numericUpDownLayer.Enabled = true;
                 labelLayer.Enabled = true;
                 labelText.Enabled = true;
@@ -14335,6 +14353,148 @@ namespace Nikse.SubtitleEdit.Forms
                     }
                 }
             }
+        }
+
+
+        private void ButtonVoice1Click(object sender, EventArgs e)
+        {
+            AddVoiceTagToSelectedLines(1);
+        }
+
+        private void ButtonVoice2Click(object sender, EventArgs e)
+        {
+            AddVoiceTagToSelectedLines(2);
+        }
+
+        private void ButtonVoice3Click(object sender, EventArgs e)
+        {
+            AddVoiceTagToSelectedLines(3);
+        }
+
+
+        private void AddVoiceTagToSelectedLines(int voiceNumber)
+        {
+            try
+            {
+                string language = LanguageAutoDetect.AutoDetectGoogleLanguage(_subtitle);
+                string languageOriginal = string.Empty;
+                if (_subtitleOriginal != null)
+                {
+                    languageOriginal = LanguageAutoDetect.AutoDetectGoogleLanguage(_subtitleOriginal);
+                }
+
+                var textCaretPos = textBoxListViewText.SelectionStart;
+
+                if (SubtitleListview1.SelectedItems.Count > 1)
+                {
+                    bool historyAdded = false;
+                    SubtitleListview1.BeginUpdate();
+                    foreach (int index in SubtitleListview1.SelectedIndices)
+                    {
+                        var p = _subtitle.GetParagraphOrDefault(index);
+                        if (p != null)
+                        {
+                            var oldText = p.Text;
+                            var newText = AddOrUpdateVoiceTag(p.Text, voiceNumber);
+                            if (oldText != newText)
+                            {
+                                if (!historyAdded)
+                                {
+                                    historyAdded = true;
+                                    MakeHistoryForUndo($"Add Voice{voiceNumber} tag to selected lines");
+                                }
+
+                                p.Text = newText;
+                                SubtitleListview1.SetText(index, p.Text);
+                            }
+
+                            if (_subtitleOriginal != null && SubtitleListview1.IsOriginalTextColumnVisible && Configuration.Settings.General.AllowEditOfOriginalSubtitle)
+                            {
+                                var original = Utilities.GetOriginalParagraph(index, p, _subtitleOriginal.Paragraphs);
+                                if (original != null)
+                                {
+                                    oldText = original.Text;
+                                    newText = AddOrUpdateVoiceTag(original.Text, voiceNumber);
+                                    if (oldText != newText)
+                                    {
+                                        if (!historyAdded)
+                                        {
+                                            historyAdded = true;
+                                            MakeHistoryForUndo($"Add Voice{voiceNumber} tag to selected lines");
+                                        }
+
+                                        original.Text = newText;
+                                        SubtitleListview1.SetOriginalText(index, original.Text);
+                                    }
+                                }
+                            }
+
+                            SubtitleListview1.SyntaxColorLine(_subtitle.Paragraphs, index, p);
+                        }
+                    }
+
+                    SubtitleListview1.EndUpdate();
+                    RefreshSelectedParagraph();
+                }
+                else
+                {
+                    // Single line or no selection in listview
+                    var fixedText = AddOrUpdateVoiceTag(textBoxListViewText.Text, voiceNumber);
+                    var makeHistory = textBoxListViewText.Text != fixedText;
+
+                    if (IsOriginalEditable)
+                    {
+                        var originalFixedText = AddOrUpdateVoiceTag(textBoxListViewTextOriginal.Text, voiceNumber);
+                        if (!makeHistory)
+                        {
+                            makeHistory = textBoxListViewTextOriginal.Text != originalFixedText;
+                        }
+
+                        if (makeHistory)
+                        {
+                            MakeHistoryForUndo($"Add Voice{voiceNumber} tag");
+                            textBoxListViewText.Text = fixedText;
+                        }
+
+                        textBoxListViewTextOriginal.Text = originalFixedText;
+                    }
+                    else if (makeHistory)
+                    {
+                        MakeHistoryForUndo($"Add Voice{voiceNumber} tag");
+                        textBoxListViewText.Text = fixedText;
+                    }
+                }
+
+                // Giữ vị trí cursor
+                if (textBoxListViewText.Text.Length > textCaretPos)
+                {
+                    textBoxListViewText.SelectionStart = textCaretPos;
+                    textBoxListViewText.SelectionLength = 0;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error adding Voice{voiceNumber} tag: {ex.Message}", "Error",
+                               MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private string AddOrUpdateVoiceTag(string text, int voiceNumber)
+        {
+            if (string.IsNullOrEmpty(text))
+                return text;
+
+            // Xóa tất cả tag voice [1], [2], [3] ở đầu dòng
+            string pattern = @"^\[\d+\]";
+            string result = Regex.Replace(text, pattern, "");
+
+            // Nếu không phải voice 1, thì thêm tag mới
+            if (voiceNumber != 1)
+            {
+                result = $"[{voiceNumber}]{result}";
+            }
+
+            return result;
         }
 
         private void SwitchView(Control view)
@@ -23656,6 +23816,9 @@ namespace Nikse.SubtitleEdit.Forms
 
             buttonUnBreak.Visible = false;
             buttonAutoBreak.Visible = false;
+            buttonVoice1.Visible = false;
+            buttonVoice2.Visible = false;
+            buttonVoice3.Visible = false;
             buttonSplitLine.Visible = false;
 
             textBoxListViewText.Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Bottom;

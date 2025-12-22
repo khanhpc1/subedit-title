@@ -5242,8 +5242,22 @@ namespace Nikse.SubtitleEdit.Logic
                 case "Main/Controls/AutoBreak":
                     language.Main.Controls.AutoBreak = reader.Value;
                     break;
+
                 case "Main/Controls/Unbreak":
                     language.Main.Controls.Unbreak = reader.Value;
+                    break;
+
+                case "Main/Controls/LabelVoice":
+                    language.Main.Controls.LabelVoice = reader.Value;
+                    break;
+                case "Main/Controls/ButtonVoice1":
+                    language.Main.Controls.ButtonVoice1 = reader.Value;
+                    break;
+                case "Main/Controls/ButtonVoice2":
+                    language.Main.Controls.ButtonVoice2 = reader.Value;
+                    break;
+                case "Main/Controls/ButtonVoice3":
+                    language.Main.Controls.ButtonVoice3 = reader.Value;
                     break;
                 case "Main/VideoControls/Translate":
                     language.Main.VideoControls.Translate = reader.Value;

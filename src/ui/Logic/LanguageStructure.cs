@@ -66,6 +66,9 @@
             public string TotalLengthX { get; set; }
             public string TotalLengthXSplitLine { get; set; }
             public string SplitLine { get; set; }
+            public string ButtonVoice1 { get; set; }
+            public string ButtonVoice2 { get; set; }
+            public string ButtonVoice3 { get; set; }
             public string NotAvailable { get; set; }
             public string Overlap { get; set; }
             public string OverlapPreviousLineX { get; set; }
@@ -1046,6 +1049,9 @@
             public string ApplyFixes { get; set; }
             public string AutoBreak { get; set; }
             public string Unbreak { get; set; }
+            public string ButtonVoice1 { get; set; }
+            public string ButtonVoice2 { get; set; }
+            public string ButtonVoice3 { get; set; }
             public string FixDoubleDash { get; set; }
             public string FixDoubleGreaterThan { get; set; }
             public string FixEllipsesStart { get; set; }
@@ -2061,6 +2067,10 @@
                 public string Previous { get; set; }
                 public string Next { get; set; }
                 public string AutoBreak { get; set; }
+                public string LabelVoice{ get; set; }
+                public string ButtonVoice1 { get; set; }
+                public string ButtonVoice2 { get; set; }
+                public string ButtonVoice3 { get; set; }
                 public string Unbreak { get; set; }
             }
 

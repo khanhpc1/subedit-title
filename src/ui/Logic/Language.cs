@@ -196,6 +196,9 @@ namespace Nikse.SubtitleEdit.Logic
                 TotalLengthX = "Total length: {0}",
                 TotalLengthXSplitLine = "Total length: {0} (split line!)",
                 SplitLine = "Split line!",
+                ButtonVoice1 = "ButtonVoice1",
+                ButtonVoice2 = "ButtonVoice2",
+                ButtonVoice3 = "ButtonVoice3",
                 NotAvailable = "N/A",
                 FileNameXAndSize = "File name: {0} ({1})",
                 ResolutionX = "Resolution: {0}",
@@ -2243,6 +2246,10 @@ namespace Nikse.SubtitleEdit.Logic
                     Next = "Next >",
                     AutoBreak = "Auto &br",
                     Unbreak = "Unbreak",
+                    LabelVoice = "Voice:",
+                    ButtonVoice1 = "V1",
+                    ButtonVoice2 = "V2",
+                    ButtonVoice3 = "V3",
                 },
 
                 VideoControls = new LanguageStructure.Main.MainVideoControls

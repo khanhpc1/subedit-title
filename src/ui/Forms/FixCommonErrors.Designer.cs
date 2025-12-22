@@ -82,6 +82,9 @@ namespace Nikse.SubtitleEdit.Forms
             this.labelSingleLine = new System.Windows.Forms.Label();
             this.buttonUnBreak = new System.Windows.Forms.Button();
             this.buttonAutoBreak = new System.Windows.Forms.Button();
+            this.buttonVoice1 = new System.Windows.Forms.Button();
+            this.buttonVoice2 = new System.Windows.Forms.Button();
+            this.buttonVoice3 = new System.Windows.Forms.Button();
             this.labelStartTimeWarning = new System.Windows.Forms.Label();
             this.labelDurationWarning = new System.Windows.Forms.Label();
             this.timeUpDownStartTime = new Nikse.SubtitleEdit.Controls.NikseTimeUpDown();
@@ -584,6 +587,9 @@ namespace Nikse.SubtitleEdit.Forms
             this.groupBoxEditPanel.Controls.Add(this.labelSingleLine);
             this.groupBoxEditPanel.Controls.Add(this.buttonUnBreak);
             this.groupBoxEditPanel.Controls.Add(this.buttonAutoBreak);
+            this.groupBoxEditPanel.Controls.Add(this.buttonVoice1);
+            this.groupBoxEditPanel.Controls.Add(this.buttonVoice2);
+            this.groupBoxEditPanel.Controls.Add(this.buttonVoice3);
             this.groupBoxEditPanel.Controls.Add(this.labelStartTimeWarning);
             this.groupBoxEditPanel.Controls.Add(this.labelDurationWarning);
             this.groupBoxEditPanel.Controls.Add(this.timeUpDownStartTime);
@@ -641,6 +647,18 @@ namespace Nikse.SubtitleEdit.Forms
             this.buttonAutoBreak.Text = "Auto &br";
             this.buttonAutoBreak.UseVisualStyleBackColor = true;
             this.buttonAutoBreak.Click += new System.EventHandler(this.ButtonAutoBreakClick);
+
+            // 
+            // buttonAutoBreak
+            // 
+            this.buttonVoice1.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.buttonVoice1.Location = new System.Drawing.Point(627, 12);
+            this.buttonVoice1.Name = "buttonAutoBreak";
+            this.buttonVoice1.Size = new System.Drawing.Size(96, 23);
+            this.buttonVoice1.TabIndex = 120;
+            this.buttonVoice1.Text = "Auto &br";
+            this.buttonVoice1.UseVisualStyleBackColor = true;
+            this.buttonVoice1.Click += new System.EventHandler(this.ButtonAutoBreakClick);
             // 
             // labelStartTimeWarning
             // 
@@ -908,6 +926,9 @@ namespace Nikse.SubtitleEdit.Forms
         private System.Windows.Forms.Button buttonRefreshFixes;
         private System.Windows.Forms.Button buttonUnBreak;
         private System.Windows.Forms.Button buttonAutoBreak;
+        private System.Windows.Forms.Button buttonVoice1;
+        private System.Windows.Forms.Button buttonVoice2;
+        private System.Windows.Forms.Button buttonVoice3;
         private System.Windows.Forms.ContextMenuStrip contextMenuStripListview;
         private System.Windows.Forms.ToolStripMenuItem toolStripMenuItemDelete;
         private System.Windows.Forms.ToolStripMenuItem mergeSelectedLinesToolStripMenuItem;

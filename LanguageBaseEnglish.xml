@@ -62,6 +62,9 @@
     <TotalLengthX>Total length: {0}</TotalLengthX>
     <TotalLengthXSplitLine>Total length: {0} (split line!)</TotalLengthXSplitLine>
     <SplitLine>Split line!</SplitLine>
+	<ButtonVoice1>ButtonVoice1</ButtonVoice1>
+	<ButtonVoice2>ButtonVoice2</ButtonVoice2>
+	<ButtonVoice3>ButtonVoice3</ButtonVoice3>
     <NotAvailable>N/A</NotAvailable>
     <Overlap>Overlap</Overlap>
     <OverlapPreviousLineX>Overlap prev line ({0:#,##0.###})</OverlapPreviousLineX>

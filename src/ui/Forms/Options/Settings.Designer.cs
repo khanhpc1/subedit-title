@@ -282,6 +282,9 @@ namespace Nikse.SubtitleEdit.Forms.Options
             this.comboBoxBDOpensIn = new Nikse.SubtitleEdit.Controls.NikseComboBox();
             this.labelBDOpensIn = new System.Windows.Forms.Label();
             this.groupBoxToolsAutoBr = new System.Windows.Forms.GroupBox();
+            this.groupBoxToolsVoice1 = new System.Windows.Forms.GroupBox();
+            this.groupBoxToolsVoice2 = new System.Windows.Forms.GroupBox();
+            this.groupBoxToolsVoice3 = new System.Windows.Forms.GroupBox();
             this.labelToolsBreakBottomHeavyPercent = new System.Windows.Forms.Label();
             this.numericUpDownToolsBreakPreferBottomHeavy = new Nikse.SubtitleEdit.Controls.NikseUpDown();
             this.checkBoxToolsBreakPreferBottomHeavy = new System.Windows.Forms.CheckBox();
@@ -536,6 +539,9 @@ namespace Nikse.SubtitleEdit.Forms.Options
             this.panelTools.SuspendLayout();
             this.groupBoxToolsMisc.SuspendLayout();
             this.groupBoxToolsAutoBr.SuspendLayout();
+            this.groupBoxToolsVoice1.SuspendLayout();
+            this.groupBoxToolsVoice2.SuspendLayout();
+            this.groupBoxToolsVoice3.SuspendLayout();
             this.groupBoxSpellCheck.SuspendLayout();
             this.groupBoxFixCommonErrors.SuspendLayout();
             this.groupBoxToolsVisualSync.SuspendLayout();
@@ -4195,6 +4201,9 @@ namespace Nikse.SubtitleEdit.Forms.Options
             // 
             this.panelTools.Controls.Add(this.groupBoxToolsMisc);
             this.panelTools.Controls.Add(this.groupBoxToolsAutoBr);
+            this.panelTools.Controls.Add(this.groupBoxToolsVoice1);
+            this.panelTools.Controls.Add(this.groupBoxToolsVoice2);
+            this.panelTools.Controls.Add(this.groupBoxToolsVoice3);
             this.panelTools.Controls.Add(this.groupBoxSpellCheck);
             this.panelTools.Controls.Add(this.groupBoxFixCommonErrors);
             this.panelTools.Controls.Add(this.groupBoxToolsVisualSync);
@@ -4346,6 +4355,60 @@ namespace Nikse.SubtitleEdit.Forms.Options
             this.groupBoxToolsAutoBr.TabIndex = 5;
             this.groupBoxToolsAutoBr.TabStop = false;
             this.groupBoxToolsAutoBr.Text = "Auto br";
+
+            // 
+            // groupBoxToolsSelectVoice
+            // 
+            this.groupBoxToolsVoice1.Controls.Add(this.labelToolsBreakBottomHeavyPercent);
+            this.groupBoxToolsVoice1.Controls.Add(this.numericUpDownToolsBreakPreferBottomHeavy);
+            this.groupBoxToolsVoice1.Controls.Add(this.checkBoxToolsBreakPreferBottomHeavy);
+            this.groupBoxToolsVoice1.Controls.Add(this.checkBoxToolsBreakByPixelWidth);
+            this.groupBoxToolsVoice1.Controls.Add(this.checkBoxToolsBreakEarlyLineEnding);
+            this.groupBoxToolsVoice1.Controls.Add(this.checkBoxToolsBreakEarlyComma);
+            this.groupBoxToolsVoice1.Controls.Add(this.checkBoxToolsBreakEarlyDash);
+            this.groupBoxToolsVoice1.Controls.Add(this.labelUserBingApiId);
+            this.groupBoxToolsVoice1.Controls.Add(this.buttonEditDoNotBreakAfterList);
+            this.groupBoxToolsVoice1.Controls.Add(this.checkBoxUseDoNotBreakAfterList);
+            this.groupBoxToolsVoice1.Location = new System.Drawing.Point(415, 0);
+            this.groupBoxToolsVoice1.Name = "groupBoxToolsSelectVoice";
+            this.groupBoxToolsVoice1.Size = new System.Drawing.Size(434, 174);
+            this.groupBoxToolsVoice1.TabIndex = 6;
+            this.groupBoxToolsVoice1.TabStop = false;
+            this.groupBoxToolsVoice1.Text = "Voice 1";
+
+            this.groupBoxToolsVoice2.Controls.Add(this.labelToolsBreakBottomHeavyPercent);
+            this.groupBoxToolsVoice2.Controls.Add(this.numericUpDownToolsBreakPreferBottomHeavy);
+            this.groupBoxToolsVoice2.Controls.Add(this.checkBoxToolsBreakPreferBottomHeavy);
+            this.groupBoxToolsVoice2.Controls.Add(this.checkBoxToolsBreakByPixelWidth);
+            this.groupBoxToolsVoice2.Controls.Add(this.checkBoxToolsBreakEarlyLineEnding);
+            this.groupBoxToolsVoice2.Controls.Add(this.checkBoxToolsBreakEarlyComma);
+            this.groupBoxToolsVoice2.Controls.Add(this.checkBoxToolsBreakEarlyDash);
+            this.groupBoxToolsVoice2.Controls.Add(this.labelUserBingApiId);
+            this.groupBoxToolsVoice2.Controls.Add(this.buttonEditDoNotBreakAfterList);
+            this.groupBoxToolsVoice2.Controls.Add(this.checkBoxUseDoNotBreakAfterList);
+            this.groupBoxToolsVoice2.Location = new System.Drawing.Point(415, 0);
+            this.groupBoxToolsVoice2.Name = "groupBoxToolsVoice2";
+            this.groupBoxToolsVoice2.Size = new System.Drawing.Size(434, 174);
+            this.groupBoxToolsVoice2.TabIndex = 7;
+            this.groupBoxToolsVoice2.TabStop = false;
+            this.groupBoxToolsVoice2.Text = "Voice 2";
+
+            this.groupBoxToolsVoice3.Controls.Add(this.labelToolsBreakBottomHeavyPercent);
+            this.groupBoxToolsVoice3.Controls.Add(this.numericUpDownToolsBreakPreferBottomHeavy);
+            this.groupBoxToolsVoice3.Controls.Add(this.checkBoxToolsBreakPreferBottomHeavy);
+            this.groupBoxToolsVoice3.Controls.Add(this.checkBoxToolsBreakByPixelWidth);
+            this.groupBoxToolsVoice3.Controls.Add(this.checkBoxToolsBreakEarlyLineEnding);
+            this.groupBoxToolsVoice3.Controls.Add(this.checkBoxToolsBreakEarlyComma);
+            this.groupBoxToolsVoice3.Controls.Add(this.checkBoxToolsBreakEarlyDash);
+            this.groupBoxToolsVoice3.Controls.Add(this.labelUserBingApiId);
+            this.groupBoxToolsVoice3.Controls.Add(this.buttonEditDoNotBreakAfterList);
+            this.groupBoxToolsVoice3.Controls.Add(this.checkBoxUseDoNotBreakAfterList);
+            this.groupBoxToolsVoice3.Location = new System.Drawing.Point(415, 0);
+            this.groupBoxToolsVoice3.Name = "groupBoxToolsVoice3";
+            this.groupBoxToolsVoice3.Size = new System.Drawing.Size(434, 174);
+            this.groupBoxToolsVoice3.TabIndex = 8;
+            this.groupBoxToolsVoice3.TabStop = false;
+            this.groupBoxToolsVoice3.Text = "Voice 3";
             // 
             // labelToolsBreakBottomHeavyPercent
             // 
@@ -7322,6 +7385,10 @@ namespace Nikse.SubtitleEdit.Forms.Options
         private Nikse.SubtitleEdit.Controls.NikseTextBox textBoxVlcPath;
         private System.Windows.Forms.Label labelVlcPath;
         private System.Windows.Forms.GroupBox groupBoxToolsAutoBr;
+        private System.Windows.Forms.GroupBox groupBoxToolsVoice1;
+        private System.Windows.Forms.GroupBox groupBoxToolsVoice2;
+        private System.Windows.Forms.GroupBox groupBoxToolsVoice3;
+
         private System.Windows.Forms.CheckBox checkBoxUseDoNotBreakAfterList;
         private System.Windows.Forms.Button buttonEditDoNotBreakAfterList;
         private System.Windows.Forms.CheckBox checkBoxCheckForUpdates;

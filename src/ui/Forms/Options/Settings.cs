@@ -887,6 +887,9 @@ namespace Nikse.SubtitleEdit.Forms.Options
             buttonFixContinuationStyleSettings.Text = language.EditFixContinuationStyleSettings;
 
             groupBoxToolsAutoBr.Text = LanguageSettings.Current.Main.Controls.AutoBreak.Replace("&", string.Empty);
+            groupBoxToolsVoice1.Text = LanguageSettings.Current.Main.Controls.ButtonVoice1;
+            groupBoxToolsVoice2.Text = LanguageSettings.Current.Main.Controls.ButtonVoice2;
+            groupBoxToolsVoice3.Text = LanguageSettings.Current.Main.Controls.ButtonVoice3;
             checkBoxUseDoNotBreakAfterList.Text = language.UseDoNotBreakAfterList;
             checkBoxToolsBreakEarlyComma.Text = language.BreakEarlyForComma;
             checkBoxToolsBreakEarlyDash.Text = language.BreakEarlyForDashDialog;
