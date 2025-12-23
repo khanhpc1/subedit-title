@@ -279,7 +279,6 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                     }
                 }
 
-                CleanupExtraAudioFiles(_waveFolder);
                 // 3️⃣ ADJUST – Y NGUYÊN BUTTON GỐC
                 var fileNameAndSpeedFactors = FixParagraphAudioSpeed(_subtitle, null);
                 if (_abort)
@@ -327,7 +326,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                     File.Move(tempAudioFile, resultAudioFileName);
                 }
 
-                CleanupCustom(_waveFolder, resultAudioFileName);
+                Cleanup(_waveFolder, resultAudioFileName);
 
                 UiUtil.OpenFolder(_waveFolder);
                 HandleAbort();
@@ -339,35 +338,6 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 HandleAbort();
             }
         }
-
-
-        private void CleanupExtraAudioFiles(string folder)
-        {
-            //var validNames = new HashSet<string>(
-            //    _subtitle.Paragraphs.Select(p => p.Number.ToString()),
-            //    StringComparer.OrdinalIgnoreCase);
-
-            //foreach (var file in Directory.GetFiles(folder))
-            //{
-            //    var name = Path.GetFileNameWithoutExtension(file);
-
-            //    // chỉ giữ file đúng index subtitle
-            //    if (!validNames.Contains(name))
-            //    {
-            //        try
-            //        {
-            //            File.Delete(file);
-            //        }
-            //        catch
-            //        {
-            //            // ignore file đang bị lock
-            //        }
-            //    }
-            //}
-        }
-
-
-
 
         private void SetActor(ActorAndVoice actor)
         {
@@ -483,7 +453,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                     File.Move(tempAudioFile, resultAudioFileName);
                 }
 
-                CleanupCustom(_waveFolder, resultAudioFileName);
+                Cleanup(_waveFolder, resultAudioFileName);
 
                 if (checkBoxAddToVideoFile.Checked)
                 {
@@ -518,7 +488,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             labelProgress.Text = string.Empty;
             if (_abort)
             {
-                CleanupCustom(_waveFolder, string.Empty);
+                Cleanup(_waveFolder, string.Empty);
             }
 
             buttonGenerateTTS.Text = "Generate text to speech";
@@ -663,27 +633,6 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 if (!fileName.Equals(resultAudioFile, StringComparison.OrdinalIgnoreCase))
                 {
                     SafeFileDelete(fileName);
-                }
-            }
-        }
-
-        private static void CleanupCustom(string waveFolder, string resultAudioFile)
-        {
-            foreach (var filePath in Directory.GetFiles(waveFolder))
-            {
-                var fileName = Path.GetFileName(filePath);
-
-                // giữ file kết quả cuối
-                if (!string.IsNullOrEmpty(resultAudioFile) &&
-                    filePath.Equals(resultAudioFile, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                // chỉ xoá file có dấu "_"
-                if (fileName.Contains("_"))
-                {
-                    SafeFileDelete(filePath);
                 }
             }
         }
@@ -2091,7 +2040,7 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             string overrideFileName)
         {
             // =====================================================
-            // 1️⃣ API KEY INPUT
+            // 1️⃣ API KEY
             // =====================================================
             if (string.IsNullOrWhiteSpace(nikseTextBoxApiKey.Text))
             {
@@ -2100,6 +2049,8 @@ namespace Nikse.SubtitleEdit.Forms.Tts
             }
 
             var apiKey = nikseTextBoxApiKey.Text.Trim();
+
+            const int maxRetryPerParagraph = int.MaxValue;
 
             // =====================================================
             // 2️⃣ HTTP CLIENT
@@ -2115,7 +2066,6 @@ namespace Nikse.SubtitleEdit.Forms.Tts
 
                 var voices = _miniMaxVoices;
 
-                // DEFAULT MODEL THEO SPEC
                 var model = nikseComboBoxRegion.Text;
                 if (string.IsNullOrEmpty(model))
                     model = "speech-2.6-turbo";
@@ -2141,155 +2091,171 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                     if (string.IsNullOrWhiteSpace(p.Text))
                         continue;
 
-                    // =============================
-                    // PARSE [n] TAG
-                    // =============================
-                    int voiceNumber = 0;
-                    var match = Regex.Match(p.Text, @"\[(\d+)\]");
-                    if (match.Success)
-                        voiceNumber = int.Parse(match.Groups[1].Value);
+                    bool success = false;
 
-                    var cleanText = Regex.Replace(p.Text, @"\[\d+\]", "").Trim();
-
-                    // =============================
-                    // SELECT VOICE (GIỮ LOGIC CŨ)
-                    // =============================
-                    MiniMaxVoice selectedVoice = null;
-
-                    if (voiceNumber > 0 && voiceNumber <= voices.Count)
-                        selectedVoice = voices[voiceNumber - 1];
-
-                    if (selectedVoice == null &&
-                        _actorAndVoices.Count > 0 &&
-                        !string.IsNullOrEmpty(p.Actor))
+                    // =====================================================
+                    // 🔁 RETRY PER PARAGRAPH
+                    // =====================================================
+                    for (int attempt = 1; attempt <= maxRetryPerParagraph; attempt++)
                     {
-                        var f = _actorAndVoices.FirstOrDefault(x => x.Actor == p.Actor);
-                        if (f != null &&
-                            f.VoiceIndex >= 0 &&
-                            f.VoiceIndex < voices.Count)
+                        try
                         {
-                            selectedVoice = voices[f.VoiceIndex];
-                        }
-                    }
+                            // =============================
+                            // PARSE [n] TAG
+                            // =============================
+                            int voiceNumber = 0;
+                            var match = Regex.Match(p.Text, @"\[(\d+)\]");
+                            if (match.Success)
+                                voiceNumber = int.Parse(match.Groups[1].Value);
 
-                    if (selectedVoice == null)
-                        selectedVoice = voices.First();
+                            var cleanText = Regex.Replace(p.Text, @"\[\d+\]", "").Trim();
 
-                    var audioCfg = selectedVoice.AudioConfig ?? new AudioConfig();
+                            // =============================
+                            // SELECT VOICE (GIỮ LOGIC CŨ)
+                            // =============================
+                            MiniMaxVoice selectedVoice = null;
 
-                    // clamp an toàn
-                    double speed = audioCfg.Speed < 0.5 ? 0.5 :
-                          audioCfg.Speed > 1.5 ? 1.5 : audioCfg.Speed;
+                            if (voiceNumber > 0 && voiceNumber <= voices.Count)
+                                selectedVoice = voices[voiceNumber - 1];
 
-                    int pitch = audioCfg.Pitch < -5 ? -5 :
-                                audioCfg.Pitch > 5 ? 5 : audioCfg.Pitch;
+                            if (selectedVoice == null &&
+                                _actorAndVoices.Count > 0 &&
+                                !string.IsNullOrEmpty(p.Actor))
+                            {
+                                var f = _actorAndVoices.FirstOrDefault(x => x.Actor == p.Actor);
+                                if (f != null &&
+                                    f.VoiceIndex >= 0 &&
+                                    f.VoiceIndex < voices.Count)
+                                {
+                                    selectedVoice = voices[f.VoiceIndex];
+                                }
+                            }
 
-                    double volume = audioCfg.Volume < 0.5 ? 0.5 :
-                                    audioCfg.Volume > 2.0 ? 2.0 : audioCfg.Volume;
+                            if (selectedVoice == null)
+                                selectedVoice = voices.First();
 
+                            var audioCfg = selectedVoice.AudioConfig ?? new AudioConfig();
 
-                    // =====================================================
-                    // 4️⃣ CREATE ASYNC JOB (ĐÚNG SPEC)
-                    // =====================================================
-                    var createBody = new
-                    {
-                        canonical_voice_id = selectedVoice.Voice,
-                        text = cleanText,
-                        model = model,
+                            double speed = audioCfg.Speed < 0.5 ? 0.5 :
+                                           audioCfg.Speed > 1.5 ? 1.5 : audioCfg.Speed;
 
-                        // OPTIONAL – THEO SPEC
-                        speed = speed,
-                        pitch = pitch,
-                        volume = volume,
-                        format = "mp3",
-                        sample_rate = 44100,
-                        channel = 1,
-                        language_boost = "auto",
-                        client_task_uuid = Guid.NewGuid().ToString()
-                    };
+                            int pitch = audioCfg.Pitch < -5 ? -5 :
+                                        audioCfg.Pitch > 5 ? 5 : audioCfg.Pitch;
 
-                    var createReq = new HttpRequestMessage(
-                        HttpMethod.Post,
-                        "https://api.ai84.pro/v1/minimax/text-to-speech/async");
+                            double volume = audioCfg.Volume < 0.5 ? 0.5 :
+                                            audioCfg.Volume > 2.0 ? 2.0 : audioCfg.Volume;
 
-                    createReq.Content = new StringContent(
-                        JsonConvert.SerializeObject(createBody),
-                        Encoding.UTF8,
-                        "application/json");
+                            // =====================================================
+                            // 4️⃣ CREATE ASYNC JOB
+                            // =====================================================
+                            var createBody = new
+                            {
+                                canonical_voice_id = selectedVoice.Voice,
+                                text = cleanText,
+                                model = model,
+                                speed = speed,
+                                pitch = pitch,
+                                volume = volume,
+                                format = "mp3",
+                                sample_rate = 44100,
+                                channel = 1,
+                                language_boost = "auto",
+                                client_task_uuid = Guid.NewGuid().ToString()
+                            };
 
-                    var createRes = await httpClient.SendAsync(createReq);
-                    if (!createRes.IsSuccessStatusCode)
-                    {
-                        MessageBox.Show("MiniMax create job failed");
-                        return false;
-                    }
+                            var createReq = new HttpRequestMessage(
+                                HttpMethod.Post,
+                                "https://api.ai84.pro/v1/minimax/text-to-speech/async");
 
-                    var createJson = JObject.Parse(await createRes.Content.ReadAsStringAsync());
-                    var jobId = createJson["job_id"]?.ToString();
+                            createReq.Content = new StringContent(
+                                JsonConvert.SerializeObject(createBody),
+                                Encoding.UTF8,
+                                "application/json");
 
-                    if (string.IsNullOrEmpty(jobId))
-                    {
-                        MessageBox.Show("MiniMax job_id missing");
-                        return false;
-                    }
+                            var createRes = await httpClient.SendAsync(createReq);
+                            if (!createRes.IsSuccessStatusCode)
+                                throw new Exception("MiniMax create job failed");
 
-                    // =====================================================
-                    // 5️⃣ POLL JOB
-                    // =====================================================
-                    string audioUrl = null;
+                            var createJson = JObject.Parse(await createRes.Content.ReadAsStringAsync());
+                            var jobId = createJson["job_id"]?.ToString();
 
-                    for (int retry = 0; retry < 60; retry++)
-                    {
-                        await Task.Delay(1000);
+                            if (string.IsNullOrEmpty(jobId))
+                                throw new Exception("MiniMax job_id missing");
 
-                        var pollReq = new HttpRequestMessage(
-                            HttpMethod.Get,
-                            $"https://api.ai84.pro/v1/minimax/text-to-speech/async/{jobId}");
+                            // =====================================================
+                            // 5️⃣ POLL JOB
+                            // =====================================================
+                            string audioUrl = null;
 
-                        pollReq.Headers.Add("xi-api-key", apiKey);
+                            for (int retry = 0; retry < 60; retry++)
+                            {
+                                await Task.Delay(5000);
 
-                        var pollRes = await httpClient.SendAsync(pollReq);
-                        if (!pollRes.IsSuccessStatusCode)
-                            continue;
+                                var pollReq = new HttpRequestMessage(
+                                    HttpMethod.Get,
+                                    $"https://api.ai84.pro/v1/minimax/text-to-speech/async/{jobId}");
 
-                        var pollJson = JObject.Parse(await pollRes.Content.ReadAsStringAsync());
-                        var job = pollJson["job"];
-                        if (job == null)
-                            continue;
+                                pollReq.Headers.Add("xi-api-key", apiKey);
 
-                        var status = job["status"]?.ToString();
+                                var pollRes = await httpClient.SendAsync(pollReq);
+                                if (!pollRes.IsSuccessStatusCode)
+                                    continue;
 
-                        if (status == "done")
-                        {
-                            audioUrl = job["audio_url"]?.ToString();
+                                var pollJson = JObject.Parse(await pollRes.Content.ReadAsStringAsync());
+                                var job = pollJson["job"];
+                                if (job == null)
+                                    continue;
+
+                                var status = job["status"]?.ToString();
+
+                                if (status == "done")
+                                {
+                                    audioUrl = job["audio_url"]?.ToString();
+                                    break;
+                                }
+
+                                if (status == "failed")
+                                {
+                                    throw new Exception(
+                                        "MiniMax failed: " + job["error_message"]);
+                                }
+                            }
+
+                            if (string.IsNullOrEmpty(audioUrl))
+                                throw new Exception("MiniMax job timeout");
+
+                            // =====================================================
+                            // 6️⃣ DOWNLOAD AUDIO
+                            // =====================================================
+                            var audioBytes = await httpClient.GetByteArrayAsync(audioUrl);
+
+                            var outputFile = Path.Combine(
+                                _waveFolder,
+                                string.IsNullOrEmpty(overrideFileName)
+                                    ? index + ".mp3"
+                                    : overrideFileName.Replace(".wav", ".mp3"));
+
+                            File.WriteAllBytes(outputFile, audioBytes);
+
+                            success = true;
+                            await Task.Delay(300); // giảm burst
                             break;
                         }
-
-                        if (status == "failed")
+                        catch (Exception ex)
                         {
-                            MessageBox.Show("MiniMax failed: " + job["error_message"]);
-                            return false;
+                            Console.WriteLine(
+                                $"Paragraph {index} attempt {attempt} failed: {ex.Message}");
+
+                            await Task.Delay(5000);
                         }
                     }
 
-                    if (string.IsNullOrEmpty(audioUrl))
+                    if (!success)
                     {
-                        MessageBox.Show("MiniMax job timeout");
+                        MessageBox.Show(
+                            $"MiniMax failed after {maxRetryPerParagraph} retries at paragraph {index}");
                         return false;
                     }
-
-                    // =====================================================
-                    // 6️⃣ DOWNLOAD AUDIO (OUTPUT GIỮ NGUYÊN)
-                    // =====================================================
-                    var audioBytes = await httpClient.GetByteArrayAsync(audioUrl);
-
-                    var outputFile = Path.Combine(
-                        _waveFolder,
-                        string.IsNullOrEmpty(overrideFileName)
-                            ? index + ".mp3"
-                            : overrideFileName.Replace(".wav", ".mp3"));
-
-                    File.WriteAllBytes(outputFile, audioBytes);
 
                     Application.DoEvents();
                 }
@@ -2301,42 +2267,6 @@ namespace Nikse.SubtitleEdit.Forms.Tts
         }
 
 
-
-
-        private static byte[] HexToBytes(string hex)
-        {
-            if (string.IsNullOrEmpty(hex))
-                return Array.Empty<byte>();
-
-            // Loại bỏ khoảng trắng và ký tự đặc biệt
-            hex = hex.Trim()
-                     .Replace(" ", "")
-                     .Replace("\n", "")
-                     .Replace("\r", "")
-                     .Replace("\t", "");
-
-            // Kiểm tra độ dài chẵn
-            if (hex.Length % 2 != 0)
-            {
-                SeLogger.Error($"MiniMax: Invalid hex string length - {hex.Length}");
-                return Array.Empty<byte>();
-            }
-
-            try
-            {
-                var bytes = new byte[hex.Length / 2];
-                for (var i = 0; i < bytes.Length; i++)
-                {
-                    bytes[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
-                }
-                return bytes;
-            }
-            catch (FormatException ex)
-            {
-                SeLogger.Error($"MiniMax: Invalid hex format - {ex.Message}");
-                return Array.Empty<byte>();
-            }
-        }
 
         private List<MiniMaxVoice> GetMiniMaxVoices(bool useCache)
         {
@@ -2544,47 +2474,6 @@ namespace Nikse.SubtitleEdit.Forms.Tts
                 }
     };
         }
-
-        private async Task<string> Ai84LoginAsync(string email, string password)
-        {
-            using (var client = new HttpClient())
-            {
-                var body = new
-                {
-                    email = email,
-                    password = password
-                };
-
-                var res = await client.PostAsync(
-                    "https://api.ai84.pro/v1/auth/login",
-                    new StringContent(JsonConvert.SerializeObject(body), Encoding.UTF8, "application/json"));
-
-                if (!res.IsSuccessStatusCode)
-                    return null;
-
-                var json = JObject.Parse(await res.Content.ReadAsStringAsync());
-                return json["token"]?.ToString();
-            }
-        }
-
-        private async Task<string> Ai84GetApiKeyAsync(string bearerToken)
-        {
-            using (var client = new HttpClient())
-            {
-                client.DefaultRequestHeaders.Authorization =
-                    new AuthenticationHeaderValue("Bearer", bearerToken);
-
-                var res = await client.GetAsync("https://api.ai84.pro/v1/auth/api-key");
-                if (!res.IsSuccessStatusCode)
-                    return null;
-
-                var json = JObject.Parse(await res.Content.ReadAsStringAsync());
-                return json["data"]?
-                    .FirstOrDefault(x => x["isActive"]?.Value<bool>() == true)?["apiKey"]?
-                    .ToString();
-            }
-        }
-
 
 
         private void buttonOK_Click(object sender, EventArgs e)
